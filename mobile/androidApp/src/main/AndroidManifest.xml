@@ -35,5 +35,9 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/anker_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.WidgetWakeReceiver"
+            android:exported="false" />
     </application>
 </manifest>

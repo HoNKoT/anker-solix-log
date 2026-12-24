@@ -60,6 +60,7 @@ import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class AnkerWidget : GlanceAppWidget() {
     // 置かれた大きさで 1 行 / 2 行を切り替えるので、実際の大きさで合成する
@@ -67,13 +68,15 @@ class AnkerWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val storage = context.appContainer.storage
+        val refresher = context.appContainer.widgetRefresher
         val initial = storage.snapshot.first()
         provideContent {
             // updateAll() はセッションが生きている間 (約 45 秒) provideGlance を呼び直さないので、
             // 置いた直後の refreshNow やアプリからの反映を拾うには、合成の中で購読しておく必要がある
             val snapshot by storage.snapshot.collectAsState(initial)
+            val refreshing by refresher.refreshing.collectAsState()
             GlanceTheme {
-                WidgetContent(snapshot, LocalSize.current)
+                WidgetContent(snapshot, refreshing, LocalSize.current)
             }
         }
     }
@@ -86,39 +89,63 @@ class AnkerWidgetReceiver : GlanceAppWidgetReceiver() {
         super.onEnabled(context)
         // 置いた直後は前回の値しか無いので、15 分を待たずに 1 回読む
         StatusRefreshWorker.refreshNow(context)
+        WidgetWakeReceiver.scheduleIfNeeded(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetWakeReceiver.cancel(context)
     }
 }
 
 @Composable
-private fun WidgetContent(snapshot: Snapshot, size: DpSize) {
+private fun WidgetContent(snapshot: Snapshot, refreshing: Boolean, size: DpSize) {
     val devices = snapshot.status?.devices.orEmpty()
+    val rows = devices.size.coerceAtLeast(1)
     // 2 行にすると 1 台あたり約 2 倍の高さを使うので、入らない高さでは 1 行に詰めて下の機器が切れないようにする
-    val twoLine = size.height >= (PADDING * 2 + FOOTER_HEIGHT + TWO_LINE_ROW_HEIGHT * devices.size.coerceAtLeast(1))
-    // 1 行でも 2 台ぶんと更新時刻は最小の高さ (80dp) に入らない。時刻より機器の値を残す
-    val showFooter = twoLine || size.height >= (PADDING * 2 + FOOTER_HEIGHT + ONE_LINE_ROW_HEIGHT * devices.size)
+    val twoLine = size.height >= (PADDING * 2 + FOOTER_HEIGHT + TWO_LINE_ROW_HEIGHT * rows)
+    // 最小の高さ (80dp) には、1 行でも 2 台ぶんと更新時刻が入らない。上下の余白を削って両方を入れる
+    val tight = !twoLine && size.height < (PADDING * 2 + FOOTER_HEIGHT + ONE_LINE_ROW_HEIGHT * rows)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(16.dp)
-            .padding(PADDING)
+            .padding(horizontal = PADDING, vertical = if (tight) TIGHT_PADDING else PADDING)
             .clickable(actionStartActivity<MainActivity>()),
     ) {
-        when {
-            snapshot.status == null -> Text(
-                text = snapshot.problemMessage ?: "アプリを開いて接続先を設定してください",
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
-            )
-            devices.isEmpty() -> Text(
-                text = "機器が登録されていません",
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
-            )
-            twoLine -> devices.forEach { TwoLineDeviceRow(it) }
-            else -> devices.forEach { OneLineDeviceRow(it) }
+        // それでも入りきらないときに切れるのは機器の行の方。いつの値かと、更新できていないことは必ず見せる
+        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+            when {
+                snapshot.status == null -> Text(
+                    text = snapshot.problemMessage ?: "アプリを開いて接続先を設定してください",
+                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
+                )
+                devices.isEmpty() -> Text(
+                    text = "機器が登録されていません",
+                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
+                )
+                twoLine -> devices.forEach { TwoLineDeviceRow(it) }
+                else -> devices.forEach { OneLineDeviceRow(it) }
+            }
         }
-        if (showFooter) {
-            Spacer(GlanceModifier.defaultWeight())
-            Text(text = footer(snapshot), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp))
+        Footer(footerNote(snapshot), refreshing)
+    }
+}
+
+@Composable
+private fun Footer(note: FooterNote?, refreshing: Boolean) {
+    if (note == null && !refreshing) return
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = note?.text ?: "更新中",
+            maxLines = 1,
+            style = TextStyle(color = if (note?.failed == true) GlanceTheme.colors.onSurfaceVariant else FaintColor, fontSize = 10.sp),
+        )
+        // 輪は文字の後ろに置く。前に置くと文字が描かれなかった (API 35 のエミュレーターで確認。原因は分かっていない)
+        if (refreshing) {
+            Spacer(GlanceModifier.width(4.dp))
+            AndroidRemoteViews(RemoteViews(LocalContext.current.packageName, R.layout.widget_refreshing))
         }
     }
 }
@@ -217,18 +244,29 @@ private val InColor = ColorProvider(day = Color(0xFF1F9D55), night = Color(0xFF3
 private val OutColor = ColorProvider(day = Color(0xFFE8590C), night = Color(0xFFFF9F0A))
 private val OffColor = ColorProvider(day = Color(0xFF6E6E73), night = Color(0xFF9A9AA0))
 
+// res/values(-night)/flow_colors.xml の widget_faint と同じ値
+private val FaintColor = ColorProvider(day = Color(0xFF8E8E93), night = Color(0xFF7C7C80))
+
 private val PADDING = 12.dp
+private val TIGHT_PADDING = 6.dp
 private val FOOTER_HEIGHT = 16.dp
 private val TWO_LINE_ROW_HEIGHT = 44.dp
 private val ONE_LINE_ROW_HEIGHT = 26.dp
 
-private fun footer(snapshot: Snapshot): String {
-    val fmt = SimpleDateFormat("HH:mm", Locale.JAPAN)
-    val fetched = snapshot.fetchedAtMillis
-    val failedSince = snapshot.problemAtMillis?.takeIf { snapshot.problemMessage != null && (fetched == null || it > fetched) }
-    return when {
-        fetched == null -> ""
-        failedSince != null -> "${fmt.format(Date(fetched))} の値 (更新できません)"
-        else -> "${fmt.format(Date(fetched))} 更新"
-    }
+internal class FooterNote(val text: String, val failed: Boolean)
+
+/** 一番下に出す「いつの値か」。まだ 1 回も読めていなければ null (そのときは本文が理由を出す) */
+internal fun footerNote(
+    snapshot: Snapshot,
+    nowMillis: Long = System.currentTimeMillis(),
+    zone: TimeZone = TimeZone.getDefault(),
+): FooterNote? {
+    val fetched = snapshot.fetchedAtMillis ?: return null
+    val failed = snapshot.problemMessage != null && (snapshot.problemAtMillis ?: 0L) > fetched
+    fun format(pattern: String, millis: Long) = SimpleDateFormat(pattern, Locale.JAPAN).apply { timeZone = zone }.format(Date(millis))
+    // 時刻だけだと、何日も前の値を今日の値と読み違える
+    val sameDay = format("yyyyMMdd", fetched) == format("yyyyMMdd", nowMillis)
+    val time = format(if (sameDay) "HH:mm" else "M/d HH:mm", fetched)
+    // 幅が足りないと行の終わりから切れるので、更新できていないことを先に書く
+    return FooterNote(if (failed) "更新できません · $time の値" else "$time 更新", failed)
 }

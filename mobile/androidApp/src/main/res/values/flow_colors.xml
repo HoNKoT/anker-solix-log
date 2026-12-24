@@ -4,4 +4,6 @@
     <color name="flow_in">#1F9D55</color>
     <color name="flow_out">#E8590C</color>
     <color name="flow_off">#6E6E73</color>
+    <!-- 更新時刻の文字と「更新中」の輪。sub より薄くして、値より目立たせない -->
+    <color name="widget_faint">#8E8E93</color>
 </resources>
