@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// ダッシュボード (dashboard.html) の --in / --out / --sub
+// ダッシュボード (dashboard.html) の --in / --out / --sub / --pass
 @Composable
 fun flowInColor(): Color = if (isSystemInDarkTheme()) Color(0xFF34C759) else Color(0xFF1F9D55)
 
@@ -32,6 +32,10 @@ fun flowOutColor(): Color = if (isSystemInDarkTheme()) Color(0xFFFF9F0A) else Co
 
 @Composable
 fun flowOffColor(): Color = if (isSystemInDarkTheme()) Color(0xFF9A9AA0) else Color(0xFF6E6E73)
+
+/** ダッシュボードの --pass (AC 入力をそのまま AC 出力へ流しているバイパス) */
+@Composable
+fun flowBypassColor(): Color = if (isSystemInDarkTheme()) Color(0xFFB392FF) else Color(0xFF7C3AED)
 
 private const val CYCLE_MILLIS = 1_200
 private const val DELAY_FRACTION = 0.2f / 1.2f

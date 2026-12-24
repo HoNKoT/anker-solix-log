@@ -39,6 +39,20 @@ data class Device(
     @SerialName("remaining_h") val remainingHours: Double? = null,
     /** 機器どうしの USB 給電 (バックエンドの find_sharing)。このぶんは power_in / power_out から引かれている */
     val shared: List<Share>? = null,
+    /** AC 入力をそのまま AC 出力へ流している W (バイパス)。このぶんは power_in と power_out の両方に入っている */
+    @SerialName("bypass_w") val bypassW: Double? = null,
+    /** 動作モード (1 = Time-of-Use)。項目を送ってこない機種では null */
+    @SerialName("usage_mode") val usageMode: Double? = null,
+    /** Time-of-Use で放電を止める残量 (%) */
+    @SerialName("backup_soc") val backupSoc: Double? = null,
+    val switches: Switches? = null,
+)
+
+/** 出力のスイッチ。機種に無い・まだ読めていないものは null */
+@Serializable
+data class Switches(
+    @SerialName("ac_out") val acOut: Boolean? = null,
+    @SerialName("dc_out") val dcOut: Boolean? = null,
 )
 
 @Serializable

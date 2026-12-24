@@ -42,7 +42,6 @@ fun App(viewModel: MainViewModel) {
                 hourly = hourly,
                 onToggleWeather = viewModel::toggleHourly,
                 energy = energy,
-                onLoadEnergy = viewModel::loadEnergy,
             )
         }
     }

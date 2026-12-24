@@ -41,6 +41,30 @@ val Device.powerFlow: PowerFlow
         }
     }
 
+val Device.bypassWatts: Int get() = (bypassW ?: 0.0).roundToInt()
+
+// バイパスの W は入力と出力の両方に入っている。ソーラーや USB 出力が混ざった側までバイパスの色にすると、
+// 全部がバイパスに見えるので、差が 2W (バックエンドの BYPASS_TOL_W) までの側だけをバイパスとして扱う
+private const val BYPASS_TOLERANCE_WATTS = 2.0
+
+val Device.inputIsBypass: Boolean get() = (bypassW ?: 0.0).let { it >= 1 && (powerIn ?: 0.0) - it <= BYPASS_TOLERANCE_WATTS }
+val Device.outputIsBypass: Boolean get() = (bypassW ?: 0.0).let { it >= 1 && (powerOut ?: 0.0) - it <= BYPASS_TOLERANCE_WATTS }
+
+/** カードに並べる札 (ダッシュボードのカードの下に並ぶ「AC出力 ON」「TOU ON 20%」「バイパス 480 W」と同じ言い方) */
+data class StatusChip(val text: String, val on: Boolean, val bypass: Boolean = false)
+
+val Device.statusChips: List<StatusChip>
+    get() = buildList {
+        if (switches?.acOut == true) add(StatusChip("AC出力 ON", on = true))
+        if (switches?.dcOut == true) add(StatusChip("DC出力 (シガー) ON", on = true))
+        // TOU は動作モードで、いまバイパス中かどうかではない。項目を送ってこない機種では OFF と言い切らず、札を出さない
+        usageMode?.roundToInt()?.let { mode ->
+            val reserve = backupSoc?.let { " ${it.roundToInt()}%" }.orEmpty()
+            add(if (mode == 1) StatusChip("TOU ON$reserve", on = true) else StatusChip("TOU OFF", on = false))
+        }
+        if (bypassWatts >= 1) add(StatusChip("バイパス $bypassWatts W", on = true, bypass = true))
+    }
+
 /** 機器どうしの USB 給電の言い方 (ダッシュボードと同じ)。例: 「SOLIX C2000 Gen 2 から給電中 92 W」 */
 val Device.feedLabels: List<String>
     get() = shared.orEmpty().filter { it.w >= 1 }.map {

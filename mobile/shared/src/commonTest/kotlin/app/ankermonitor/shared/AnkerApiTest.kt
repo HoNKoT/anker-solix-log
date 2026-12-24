@@ -98,7 +98,7 @@ class AnkerApiExtraTest {
     }
 
     @Test
-    fun 日ごとの電力量は全期間を読む() = runTest {
+    fun 日ごとの電力量は最初から今日のぶんまでを読む() = runTest {
         var query: String? = null
         val api = api { req ->
             query = req.url.encodedPath + "?" + req.url.encodedQuery
@@ -106,7 +106,7 @@ class AnkerApiExtraTest {
         }
         val r = api.fetchDaily(connection, 1_763_200_000)
         assertIs<Loaded.Ok<DailyResponse>>(r)
-        assertEquals("/api/daily?from=0&to=1763200000", query)
+        assertEquals("/api/daily?from=0&to=1763286400", query)
     }
 
     @Test

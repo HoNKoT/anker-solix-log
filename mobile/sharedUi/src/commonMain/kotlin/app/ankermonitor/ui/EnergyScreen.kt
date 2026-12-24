@@ -92,8 +92,9 @@ private fun EnergyList(report: EnergyReport, modifier: Modifier, initialOpen: Se
         item(key = "note") {
             Text(
                 "全機器の合計。節約額 = ソーラーで賄えた出力 kWh × 単価 ${plain(report.pricePerKwh)} 円/kWh。" +
-                    "ソーラー入力は貯め続け、出力 (Transfer は含まない) はその貯めから使います。" +
-                    "Transfer は機器どうしの給電で、入力・出力には含めません。",
+                    "ソーラー入力は貯め続け、出力 (Transfer とバイパスは含まない) はその貯めから使います。" +
+                    "Transfer は機器どうしの給電で、入力・出力には含めません。" +
+                    "バイパスは AC 入力をそのまま AC 出力へ流した分で、入力・出力の両方に含みます。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -156,12 +157,22 @@ private fun MonthSummary(e: MonthEnergy, report: EnergyReport) {
         if (e.hasTransfer) {
             e.sunHours?.let { Stat(it.roundToInt().toString(), "時間", "日照 (天気の記録から)") }
         }
+        if (e.hasBypass) {
+            Stat(kwh(e.whBypass), "kWh", "バイパス · 入力・出力の両方に含む", color = flowBypassColor())
+        }
     }
 }
 
 /** 数値の横に小さく単位を付け、その下に説明 */
 @Composable
-private fun Stat(value: String, unit: String, caption: String, modifier: Modifier = Modifier, big: Boolean = false) {
+internal fun Stat(
+    value: String,
+    unit: String,
+    caption: String,
+    modifier: Modifier = Modifier,
+    big: Boolean = false,
+    color: Color = Color.Unspecified,
+) {
     Column(modifier) {
         Text(
             buildAnnotatedString {
@@ -169,7 +180,7 @@ private fun Stat(value: String, unit: String, caption: String, modifier: Modifie
                 withStyle(SpanStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize)) { append(" $unit") }
             },
             style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-            color = if (big) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            color = if (big) MaterialTheme.colorScheme.primary else color,
         )
         Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -180,22 +191,25 @@ private const val DAY_COL = 1.5f
 private const val NUM_COL = 1f
 // ロスの「(0.010 loss)」が 1 行に収まる幅
 private const val XFER_COL = 1.4f
+// 出力の下の「バイパス 0.30」が 1 行に収まる幅。列を増やすと、Transfer もある月に日付の列が折り返す
+private const val OUT_WITH_BYPASS_COL = 1.4f
 
 @Composable
 private fun DayTable(e: MonthEnergy, report: EnergyReport) {
     val hasX = e.hasTransfer
+    val outCol = if (e.hasBypass) OUT_WITH_BYPASS_COL else NUM_COL
     Column {
         HorizontalDivider()
         Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
             HeaderCell("日", DAY_COL, TextAlign.Start)
             HeaderCell("入力\nkWh", NUM_COL)
-            HeaderCell("出力\nkWh", NUM_COL)
+            HeaderCell("出力\nkWh", outCol)
             if (hasX) HeaderCell("Transfer\nkWh", XFER_COL)
             HeaderCell("ソーラー\nkWh", NUM_COL)
             HeaderCell("節約", NUM_COL)
         }
         HorizontalDivider()
-        e.days.forEach { d -> DayRow(d, report, hasX) }
+        e.days.forEach { d -> DayRow(d, report, hasX, outCol) }
     }
 }
 
@@ -211,7 +225,7 @@ private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String,
 }
 
 @Composable
-private fun DayRow(d: DayEnergy, report: EnergyReport, hasX: Boolean) {
+private fun DayRow(d: DayEnergy, report: EnergyReport, hasX: Boolean, outCol: Float) {
     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(DAY_COL)) {
             Text(
@@ -229,7 +243,17 @@ private fun DayRow(d: DayEnergy, report: EnergyReport, hasX: Boolean) {
             }
         }
         NumCell(kwh(d.whIn), MaterialTheme.colorScheme.primary)
-        NumCell(kwh(d.whOut), MaterialTheme.colorScheme.tertiary)
+        Column(Modifier.weight(outCol), horizontalAlignment = Alignment.End) {
+            Text(kwh(d.whOut), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            if (d.whBypass >= 0.5) {
+                Text(
+                    "バイパス ${kwh(d.whBypass)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    maxLines = 1,
+                    color = flowBypassColor(),
+                )
+            }
+        }
         if (hasX) {
             Column(Modifier.weight(XFER_COL), horizontalAlignment = Alignment.End) {
                 Text(kwh(d.whTransfer), style = MaterialTheme.typography.bodySmall)

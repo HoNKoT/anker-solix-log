@@ -62,6 +62,41 @@ class StatusParseTest {
         assertEquals(PowerFlow.CHARGING, c1000.powerFlow)
     }
 
+    private fun device(json: String) = parseStatus("""{"devices":[$json]}""").devices.single()
+
+    @Test
+    fun バイパス中はスイッチと動作モードとバイパスの札を並べる() {
+        val d = device(
+            """{"id":"c2000","state":"connected","battery":20,"power_in":482,"power_out":480,
+               "bypass_w":480,"usage_mode":1,"backup_soc":20,"switches":{"ac_out":true,"dc_out":false}}""",
+        )
+        assertEquals(listOf("AC出力 ON", "TOU ON 20%", "バイパス 480 W"), d.statusChips.map { it.text })
+        assertEquals(listOf(false, false, true), d.statusChips.map { it.bypass })
+        assertTrue(d.inputIsBypass)
+        assertTrue(d.outputIsBypass)
+    }
+
+    @Test
+    fun ソーラーが混ざった入力はバイパスとして扱わない() {
+        val d = device("""{"id":"c2000","state":"connected","battery":20,"power_in":680,"power_out":480,"bypass_w":480}""")
+        assertFalse(d.inputIsBypass)
+        assertTrue(d.outputIsBypass)
+    }
+
+    @Test
+    fun TOUでない動作モードはOFFと出しバイパスの札は出さない() {
+        val d = device("""{"id":"c2000","state":"connected","battery":80,"power_in":0,"power_out":120,"bypass_w":0,"usage_mode":0}""")
+        assertEquals(listOf("TOU OFF"), d.statusChips.map { it.text })
+        assertFalse(d.statusChips.single().on)
+        assertFalse(d.outputIsBypass)
+    }
+
+    @Test
+    fun 動作モードを送ってこない機種にはTOUの札を出さない() {
+        val c1000 = parseStatus(STATUS_JSON).devices[0]
+        assertEquals(listOf("DC出力 (シガー) ON"), c1000.statusChips.map { it.text })
+    }
+
     @Test
     fun 探索中の機器は値なしで読める() {
         val c300 = parseStatus(STATUS_JSON).devices[1]
