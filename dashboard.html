@@ -13,6 +13,16 @@ body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSyst
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
 .top{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.gear{flex:none;display:inline-flex;align-items:center;justify-content:center;width:calc(28px*var(--fs,1));height:calc(26px*var(--fs,1));border-radius:8px;color:var(--sub)}
+.gear:hover{background:var(--line);color:var(--fg)}.gear svg{width:calc(17px*var(--fs,1));height:calc(17px*var(--fs,1))}
+.back{color:var(--pct);text-decoration:none;font-weight:600;padding:3px 8px 3px 2px}
+.ptitle{font-size:calc(15px*var(--fs,1))}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.jump a{font-size:calc(11px*var(--fs,1));padding:3px 10px;border-radius:10px;background:var(--line);color:var(--fg);text-decoration:none;white-space:nowrap}
+.dinfo{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;color:var(--sub);font-size:calc(11px*var(--fs,1));margin-top:8px}
+details.howto{margin-top:8px}details.howto>summary{cursor:pointer;color:var(--sub);font-size:calc(11px*var(--fs,1));user-select:none}details.howto>.note{margin-top:4px}
+.hnav{justify-content:space-between;margin-bottom:4px}.hnav .sub{text-align:center;flex:1;font-variant-numeric:tabular-nums}
+.hpick{margin:8px 0 0}
 nav{flex:1;display:flex;gap:4px;background:var(--line);border-radius:9px;padding:3px}
 nav a{flex:1;text-align:center;text-decoration:none;border-radius:7px;padding:4px 0;color:var(--sub);font-weight:600;font-size:calc(11px*var(--fs,1))}
 nav a.on{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
@@ -139,8 +149,8 @@ details.gfold.is-open>summary::before{transform:rotate(45deg)}
 .dbig .pass b,.dtab td.pass{color:var(--pass)}
 .u{font-size:.58em;font-weight:500;margin-left:1px}
 .dtab td{white-space:nowrap}
-.price{display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));color:var(--sub);margin-top:10px}
-.wxset{flex-wrap:wrap}.wxset #d-place{color:var(--fg)}.wxset input{width:150px!important;text-align:left!important}
+.price{display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));color:var(--sub);white-space:nowrap}
+.wxset{display:flex;align-items:center;gap:6px}.wxset input{width:170px}
 .wxres{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.wxres:empty{display:none}
 .dtab .wx{margin-left:4px}.dtab .wt{display:block;color:var(--sub);font-size:.8em;font-weight:400}
 .price input{width:70px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:3px 6px;font:inherit;text-align:right}
@@ -154,7 +164,7 @@ details.gfold.is-open>summary::before{transform:rotate(45deg)}
 .info{border:0;background:transparent;color:var(--sub);font-size:calc(15px*var(--fs,1));padding:0 2px;cursor:pointer;margin-left:auto}
 .info+.chip{margin-left:0}
 .infotip{font-size:calc(11px*var(--fs,1));line-height:1.5;color:var(--sub);background:var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
-.remote [data-tab=devices],.remote .price,.remote .wxres,.remote #h-store,.remote .evt a.cp,.remote #h-note{display:none!important}
+.remote .local-only,.remote .evt a.cp,.remote #h-note{display:none!important}
 .evt{font-size:calc(10px*var(--fs,1));color:var(--sub);margin-top:6px;display:flex;gap:8px;align-items:center}
 .evt a.cp{color:var(--sub);cursor:pointer;font-size:calc(13px*var(--fs,1));text-decoration:none;padding:0 2px}
 .evt a.cp:hover{color:var(--fg)}
@@ -229,17 +239,20 @@ tr+tr td{border-top:1px solid var(--line)}
 a.ext{font-size:calc(11px*var(--fs,1));color:var(--pct);text-decoration:none;white-space:nowrap}
 .store{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .store b{font-size:calc(20px*var(--fs,1));font-variant-numeric:tabular-nums}
-.delbox{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.delbox{margin-top:10px;border-top:1px solid var(--line)}
 .delbox .row{padding:6px 0;flex-wrap:wrap;gap:6px 10px}.delbox .grow{min-width:200px}.delbox .g-nw{white-space:nowrap}
 </style></head><body>
 
-<div class="top">
+<div class="top" id="top-main">
   <nav id="nav">
     <a href="/" data-tab="now">いま</a>
     <a href="/history" data-tab="history">履歴</a>
-    <a href="/devices" data-tab="devices">機器</a>
   </nav>
-  <span class="zoom-ctl" title="文字の大きさ (⌘+ / ⌘- / ⌘0 でも変えられます)"><button id="fs-dn" aria-label="文字を小さく">A−</button><span id="fs-pct" title="100%に戻す">100%</span><button id="fs-up" aria-label="文字を大きく">A+</button></span>
+  <a class="gear" href="/settings" title="設定" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+</div>
+<div class="top" id="top-set" hidden>
+  <a class="back" id="set-back" href="/">‹ 戻る</a>
+  <b class="ptitle">設定</b>
 </div>
 
 
@@ -258,70 +271,100 @@ a.ext{font-size:calc(11px*var(--fs,1));color:var(--pct);text-decoration:none;whi
 </section>
 
 <section class="tab" id="tab-history" hidden>
-  <div class="card pad" id="h-store">
-    <div class="store" id="h-store-sum"></div>
-    <div class="delbox" id="h-delbox" hidden></div>
-  </div>
   <div class="card pad" id="d-card">
     <div class="loadbar" id="d-load"></div>
     <div class="bar" style="justify-content:space-between"><b>月ごとの電力量</b><div class="seg" id="d-scope"></div></div>
     <div id="d-months"></div>
     <button class="btn ghost sm" id="d-more" hidden></button>
-    <div class="price">電気代の単価 <input id="d-price" type="number" step="0.1" min="0" inputmode="decimal"> 円 / kWh</div>
-    <div class="price wxset">天気の場所 <span id="d-place"></span>
-      <input id="d-place-q" type="search" placeholder="地名 (例: Yokohama, 横浜市)" enterkeyhint="search"><button class="btn ghost sm" id="d-place-go">探す</button></div>
-    <div class="wxres" id="d-place-res"></div>
-    <div class="note" style="margin-top:6px">天気は設定した場所の Open-Meteo の値 (このMacから 30 分ごとに取得)。節約額 = ソーラーで賄えた出力 kWh × 単価。ソーラー入力は貯め続け、出力 (Transfer は含まない) はその貯めから使います。貯めが尽きたあとの出力は節約に数えません。全機器では全機器の合計で数えます (ソーラーが入る機器と出力する機器が違ってもよい)。使い切れなかったソーラー分は翌日以降に持ち越し、雨の日の出力にも使います。1日は、このMacの時刻の0時〜24時。</div>
+    <div class="dinfo"><span id="d-info"></span><a class="ext local-only" href="/settings#prefs">変更</a></div>
+    <details class="howto"><summary>数え方</summary>
+      <div class="note">節約額 = ソーラーで賄えた出力 kWh × 単価。ソーラー入力は貯め続け、出力 (Transfer は含まない) はその貯めから使います。貯めが尽きたあとの出力は節約に数えません。全機器では全機器の合計で数えます (ソーラーが入る機器と出力する機器が違ってもよい)。使い切れなかったソーラー分は翌日以降に持ち越し、雨の日の出力にも使います。1日は、記録している Mac の時刻の0時〜24時。天気は設定した場所の Open-Meteo の値 (記録している Mac から 30 分ごとに取得)。</div>
+    </details>
   </div>
   <div class="card pad">
     <div class="loadbar" id="h-load"></div>
     <div class="bar" id="h-devs"></div>
     <div class="bar">
-      <button class="btn ghost sm" id="h-prev">◀</button>
       <div class="seg" id="h-range"></div>
-      <span class="step" id="h-step"></span>
-      <button class="btn ghost sm" id="h-next">▶</button>
-      <input type="date" id="h-date" title="日付を指定">
       <div class="sp"></div>
       <div class="seg" id="h-mode"></div>
     </div>
-    <div class="sub" id="h-span" style="margin-bottom:4px"></div>
+    <div class="bar hnav">
+      <button class="btn ghost sm" id="h-prev" aria-label="前の期間">◀</button>
+      <span class="sub" id="h-span"></span>
+      <button class="btn ghost sm" id="h-next" aria-label="次の期間">▶</button>
+    </div>
     <div class="chartwrap"><canvas id="h-chart"></canvas><div class="tip" id="h-tip" hidden></div></div>
     <div class="legend" id="h-legend"></div>
+    <div class="bar hpick">
+      <span class="step" id="h-step"></span>
+      <div class="sp"></div>
+      <input type="date" id="h-date" title="日付を指定">
+    </div>
     <div class="sum" id="h-sum"></div>
   </div>
   <div class="card pad" id="h-ports-card" hidden>
     <h3>ポート別の内訳 (期間合計)</h3>
     <div id="h-ports"></div>
   </div>
-  <div class="note" id="h-note" style="padding:0 4px">入力が 0W の間は記録せず、グラフにも描きません。ポート別は 0W より大きい時間だけ記録しています。履歴は自動では消えません (上の「削除…」から消せます)。</div>
+  <div class="note" id="h-note" style="padding:0 4px">入力が 0W の間は記録せず、グラフにも描きません。ポート別は 0W より大きい時間だけ記録しています。履歴は自動では消えません (<a class="ext" href="/settings#data">設定の「履歴のデータ」</a>から消せます)。</div>
 </section>
 
-<section class="tab" id="tab-devices" hidden>
-  <div class="card pad">
-    <h3>登録済みの機器</h3>
-    <div id="reg"></div>
+<section class="tab" id="tab-settings" hidden>
+  <div class="jump local-only" id="set-jump"></div>
+  <div class="card pad" id="view">
+    <h3>表示</h3>
+    <div class="row">
+      <div class="grow">文字の大きさ<div class="note">⌘+ / ⌘− / ⌘0 でも変えられます</div></div>
+      <span class="zoom-ctl"><button id="fs-dn" aria-label="文字を小さく">A−</button><span id="fs-pct" title="100%に戻す">100%</span><button id="fs-up" aria-label="文字を大きく">A+</button></span>
+    </div>
   </div>
-  <div class="card pad" id="cloud-card">
-    <h3>クラウド (Anker アカウント)</h3>
-    <div class="note">Wi-Fi につながったポタ電を、外出先からでも読めます。Bluetooth と併用でき、Mac の近くでは Bluetooth (速い)、離れるとクラウドに自動で切り替わります。</div>
-    <div id="cloud-body"></div>
-  </div>
-  <div class="card pad">
-    <h3>機器を追加 (Bluetooth)</h3>
-    <div class="note">Bluetooth ではペアリング操作は要りません。ポタ電の画面を点け、<b>スマホの Anker アプリを閉じて</b>から「探す」を押してください。見つかった機器を選んで登録します。</div>
-    <div class="bar" style="margin-top:10px"><button class="btn" id="scan-btn">近くの機器を探す</button><span class="sub" id="scan-state"></span></div>
-    <div id="scan-res"></div>
-    <div class="note" style="margin-top:8px">C2000 Gen 2 は Bluetooth ライブラリが未対応のため「試験的」(C1000 Gen 2 のクラス流用) です。見つからない・つながらないときは、下の診断で周りの機器を全部見てみてください。確実に読むなら上のクラウドが使えます。</div>
-    <div class="bar" style="margin-top:8px"><button class="btn ghost sm" id="diag-btn">診断: 周りのBluetoothを全部見る</button><span class="sub" id="diag-state"></span></div>
-    <div id="diag-res"></div>
-  </div>
-  <div class="card pad" id="mac-card">
-    <h3>この Mac</h3>
-    <div class="mrow-l">この Mac を開くアドレス</div>
-    <div id="mac-addr"><div class="note">調べています…</div></div>
-    <div class="mrow-l">ターミナルの PATH</div>
-    <div id="mac-path"><div class="note">調べています…</div></div>
+  <div class="note" id="set-remote" style="padding:0 4px" hidden>機器の登録・電気代の単価・天気の場所・履歴の削除は、記録している Mac の画面からだけ変えられます。</div>
+  <div class="local-only">
+    <div class="card pad" id="devices">
+      <h3>登録済みの機器</h3>
+      <div id="reg"></div>
+    </div>
+    <div class="card pad" id="add">
+      <h3>機器を追加 (Bluetooth)</h3>
+      <div class="note">ペアリング操作は要りません。ポタ電の画面を点け、<b>スマホの Anker アプリを閉じて</b>から探してください。</div>
+      <div class="bar" style="margin-top:10px"><button class="btn" id="scan-btn">近くの機器を探す</button><span class="sub" id="scan-state"></span></div>
+      <div id="scan-res"></div>
+      <details class="howto"><summary>見つからないとき</summary>
+        <div class="note">C2000 Gen 2 は Bluetooth ライブラリが未対応のため「試験的」(C1000 Gen 2 のクラス流用) です。見つからない・つながらないときは、下の診断で周りの機器を全部見てみてください。確実に読むなら下のクラウドが使えます。</div>
+        <div class="bar" style="margin-top:8px"><button class="btn ghost sm" id="diag-btn">診断: 周りのBluetoothを全部見る</button><span class="sub" id="diag-state"></span></div>
+        <div id="diag-res"></div>
+      </details>
+    </div>
+    <div class="card pad" id="cloud">
+      <h3>クラウド (Anker アカウント)</h3>
+      <div class="note">Wi-Fi につながったポタ電を、外出先からでも読めます。Bluetooth と併用でき、Mac の近くでは Bluetooth (速い)、離れるとクラウドに自動で切り替わります。</div>
+      <div id="cloud-body"></div>
+    </div>
+    <div class="card pad" id="prefs">
+      <h3>電気代と天気</h3>
+      <div class="row">
+        <div class="grow">電気代の単価<div class="note">節約額の計算に使います</div></div>
+        <span class="price"><input id="d-price" type="number" step="0.1" min="0" inputmode="decimal"> 円 / kWh</span>
+      </div>
+      <div class="row">
+        <div class="grow">天気の場所<div class="note" id="d-place"></div></div>
+        <span class="wxset"><input id="d-place-q" type="search" placeholder="地名 (例: Yokohama, 横浜市)" enterkeyhint="search"><button class="btn ghost sm" id="d-place-go">探す</button></span>
+      </div>
+      <div class="wxres" id="d-place-res"></div>
+    </div>
+    <div class="card pad" id="data">
+      <h3>履歴のデータ</h3>
+      <div class="store" id="h-store-sum"></div>
+      <div class="delbox" id="h-delbox"></div>
+    </div>
+    <div class="card pad" id="mac">
+      <h3>この Mac</h3>
+      <div class="mrow-l">この Mac を開くアドレス</div>
+      <div id="mac-addr"><div class="note">調べています…</div></div>
+      <div class="mrow-l">ターミナルの PATH</div>
+      <div id="mac-path"><div class="note">調べています…</div></div>
+    </div>
   </div>
 </section>
 
@@ -513,10 +556,11 @@ function drawPorts(cv,pd,t0,t1,bucket,hoverT){
 
 /* ───────── 状態 ───────── */
 let FS=1;
-const PATHS={now:'/',history:'/history',devices:'/devices'};
+const PATHS={now:'/',history:'/history',settings:'/settings'};
 const REMOTE=!['localhost','127.0.0.1','[::1]'].includes(location.hostname);  // スマホなど (見るだけ)
 if(REMOTE)document.documentElement.classList.add('remote');
-const PAGE=location.pathname==='/history'?'history':location.pathname==='/devices'?'devices':'now';
+// 設定はタブではなく別ページ。/devices は設定を「機器」タブに置いていた頃のパス
+const PAGE=location.pathname==='/history'?'history':['/settings','/devices'].includes(location.pathname)?'settings':'now';
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
 const S={tab:PAGE,status:null,cards:{},nowHours:parseFloat(lsGet('amon-nowh','1'))||1,nowMode:'total',
@@ -742,7 +786,7 @@ function updateNow(){
   renderNowWx();
   const devs=S.status?S.status.devices:[];const box=$('cards');
   if(!devs.length){for(const k of Object.keys(S.cards))delete S.cards[k];
-    if(!box.querySelector('.empty')){box.replaceChildren();const e=el('div','card empty','機器が登録されていません。');const b=el('button','btn','機器を追加する');b.style.display='block';b.style.margin='10px auto 0';b.onclick=()=>setTab('devices');e.append(b);box.append(e)}return}
+    if(!box.querySelector('.empty')){box.replaceChildren();const e=el('div','card empty','機器が登録されていません。');const b=el('button','btn','機器を追加する');b.style.display='block';b.style.margin='10px auto 0';b.onclick=()=>{location.href=PATHS.settings+'#add'};b.classList.add('local-only');e.append(b);box.append(e)}return}
   const emp=box.querySelector('.empty');if(emp)emp.remove();
   const ids=new Set(devs.map(d=>d.id));
   for(const k of Object.keys(S.cards))if(!ids.has(k)){S.cards[k].root.remove();delete S.cards[k]}
@@ -775,7 +819,7 @@ async function loadDaily(){
   // ソーラーの貯めは記録の最初から積み上げるので、全期間をもらう (月別の表にも全期間を使う)
   // /api/daily は to の日付より前の日だけ返すので、to を明日にして今日 (途中まで) も含める
   let r;try{r=await loading('d-load',api('/api/daily?from=0&to='+(Math.floor(Date.now()/1000)+86400)+(D.scope==='one'&&S.hist.dev?'&dev='+encodeURIComponent(S.hist.dev):'')))}catch(e){return}
-  D.price=r.settings.price_per_kwh;const pi=$('d-price');if(document.activeElement!==pi)pi.value=D.price;
+  D.price=r.settings.price_per_kwh;
   D.rows=r.rows;D.weather=r.weather||{};D.place=r.settings.location||null;renderDaily();
 }
 // 月の切り替え・月の開閉は、取ってある全期間の行から描き直すだけ
@@ -846,7 +890,7 @@ function renderDaily(){
     box.append(blk)}
   const rest=keys.length-D.shown,more=$('d-more');more.hidden=rest<=0;
   more.textContent=`さらに前の月を表示 (あと ${rest} か月)`;
-  renderPlace();fitDailyUnits();
+  renderDailyInfo();fitDailyUnits();
 }
 // 数値の横に単位を付けると表がはみ出す (数値と単位が 2 行に分かれる幅) ときだけ、単位を見出しに移す
 function fitDailyUnits(){for(const t of document.querySelectorAll('#d-months .dtab')){const w=t.parentElement.clientWidth;if(!w)continue;
@@ -857,20 +901,10 @@ function wxIcon(c){
   if(c===45||c===48)return ['🌫️','霧'];if(c>=51&&c<=57)return ['🌦️','霧雨'];if(c>=61&&c<=67)return ['🌧️','雨'];
   if(c>=71&&c<=77)return ['❄️','雪'];if(c>=80&&c<=82)return ['🌦️','にわか雨'];if(c===85||c===86)return ['🌨️','にわか雪'];
   if(c>=95)return ['⛈️','雷雨'];return ['·','']}
-function renderPlace(){const D=S.daily;$('d-place').textContent=D.place?D.place.name||`${D.place.lat}, ${D.place.lon}`:'未設定'}
+const placeName=loc=>loc?loc.name||`${loc.lat}, ${loc.lon}`:'未設定';
+function renderDailyInfo(){const D=S.daily;$('d-info').textContent=`単価 ${D.price} 円/kWh · 天気の場所 ${placeName(D.place)}`}
 function initDailyUI(){
   $('d-more').onclick=()=>{S.daily.shown+=3;renderDaily()};
-  const pi=$('d-price');pi.onchange=async()=>{const v=parseFloat(pi.value);if(!(v>=0))return;
-    try{await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({price_per_kwh:v})})}catch(e){}loadDaily()};
-  const res=$('d-place-res'),qi=$('d-place-q');
-  const setPlace=async loc=>{try{await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:loc})})}
-    catch(e){res.textContent='保存できませんでした: '+e.message;return}res.replaceChildren();qi.value='';loadDaily()};
-  const search=async()=>{const q=qi.value.trim();if(!q)return;res.textContent='探しています…';
-    let r;try{r=await loading('d-load',api('/api/geocode?q='+encodeURIComponent(q)))}catch(e){res.textContent='探せませんでした: '+e.message;return}
-    res.replaceChildren();if(!r.results.length){res.textContent='見つかりませんでした';return}
-    for(const x of r.results){const b=el('button','btn ghost sm',x.name);b.onclick=()=>setPlace(x);res.append(b)}
-    if(S.daily.place){const b=el('button','btn ghost sm','天気を記録しない');b.onclick=()=>setPlace(null);res.append(b)}};
-  $('d-place-go').onclick=search;qi.onkeydown=e=>{if(e.key==='Enter')search()};
   addEventListener('resize',fitDailyUnits);
   // 履歴タブが隠れている間は幅が 0 で測れないので、見えるようになったら測り直す
   new ResizeObserver(fitDailyUnits).observe($('d-card'));
@@ -882,7 +916,7 @@ async function initHistory(){
     h.devices=[...map.values()]}catch(e){h.devices=[]}
   if(!h.dev||!h.devices.find(d=>d.id===h.dev))h.dev=h.devices[0]?.id||null;
   if(!S.daily)S.daily={shown:3,scope:'all',price:39.5,open:new Set()};if(!initHistory.done){initHistory.done=1;initDailyUI()}
-  renderHistControls();loadHistory();loadStorage();loadDaily();
+  renderHistControls();loadHistory();loadDaily();
 }
 function renderHistControls(){
   const h=S.hist;const box=$('h-devs');box.replaceChildren();
@@ -891,7 +925,7 @@ function renderHistControls(){
   seg($('h-range'),CHIPS.map(([sec,l])=>[sec,l]),h.range==='len'?h.len:-1,sec=>{h.range='len';h.len=sec;lsSet('amon-hlen',sec);h.offset=0;renderHistControls();loadHistory()});
   const i=nearest(HIST_STEPS,h.range==='day'?86400:h.len),go=d=>{h.range='len';h.len=HIST_STEPS[i+d];lsSet('amon-hlen',h.len);h.offset=0;renderHistControls();loadHistory()};
   stepper($('h-step'),h.range==='day'?'1日 (日付指定)':spanLabel(h.len),i>0,i<HIST_STEPS.length-1,()=>go(-1),()=>go(1));
-  seg($('h-mode'),[['total','合計'],['ports','ポート内訳']],h.mode,m=>{h.mode=m;renderHistControls();drawHist();renderHistLegend()});  if(S.store)renderStorage();
+  seg($('h-mode'),[['total','合計'],['ports','ポート内訳']],h.mode,m=>{h.mode=m;renderHistControls();drawHist();renderHistLegend()});
 }
 async function loadHistory(){
   const h=S.hist;if(!h.dev){drawHist();return}
@@ -983,49 +1017,61 @@ function shift(dir){ // dir=1: 過去へ
   loadHistory();
 }
 
-/* ───────── 履歴のデータ量と削除 (自動では消えない) ───────── */
+/* ───────── 設定: 履歴のデータ量と削除 (自動では消えない) ───────── */
 const fBytes=n=>n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(n<10485760?2:1)+' MB';
 const fDay=t=>t?new Date(t*1000).toLocaleDateString('ja-JP',{year:'numeric',month:'numeric',day:'numeric'}):'-';
 async function loadStorage(){try{S.store=await api('/api/storage')}catch(e){S.store=null}try{S.sampleInt=(await api('/api/settings')).sample_interval}catch(e){}renderStorage()}
 function renderStorage(){
-  const st=S.store,sum=$('h-store-sum'),box=$('h-delbox');sum.replaceChildren();
+  const st=S.store,sum=$('h-store-sum'),box=$('h-delbox');sum.replaceChildren();box.replaceChildren();
   if(!st){sum.append(el('span','sub','データ量を取得できません'));return}
-  const b=el('b','',fBytes(st.bytes));
-  sum.append(el('span','sub','履歴のデータ量'),b,el('span','sub',`${st.samples.toLocaleString()} 件 · ${fDay(st.oldest)} 〜 ${fDay(st.newest)} · 自動では消えません`));
-  const sp=el('span','sp');sp.style.flex='1';sum.append(sp);
-  const tg=el('button','btn ghost sm',S.storeOpen?'閉じる':'削除…');tg.onclick=()=>{S.storeOpen=!S.storeOpen;S.storeAsk=null;renderStorage()};sum.append(tg);
-  box.hidden=!S.storeOpen;box.replaceChildren();if(!S.storeOpen)return;
-  const ask=S.storeAsk,cur=S.hist.devices.find(d=>d.id===S.hist.dev);
-  const run=async body=>{try{const r=await post('/api/history/clear',body);S.store=r.storage;S.storeMsg=`${r.deleted.toLocaleString()} 件を削除しました。いまのデータ量は ${fBytes(r.storage.bytes)} です。`}catch(e){S.storeMsg='削除できませんでした: '+e.message}S.storeAsk=null;renderStorage();if(S.tab==='history')loadHistory()};
-  const row=(label,kind,body,btnText)=>{
-    const r=el('div','row');const g=el('div','grow',label);r.append(g);
-    if(ask&&ask.kind===kind){const y=el('button','btn danger sm','削除する');y.onclick=()=>run(body);const n=el('button','btn ghost sm','やめる');n.onclick=()=>{S.storeAsk=null;renderStorage()};r.append(el('span','sub','消すと元に戻せません'),y,n)}
-    else{const b=el('button','btn ghost sm',btnText);b.onclick=()=>{S.storeAsk={kind};renderStorage()};r.append(b)}
-    box.append(r)};
+  sum.append(el('b','',fBytes(st.bytes)),el('span','sub',`${st.samples.toLocaleString()} 件 · ${fDay(st.oldest)} 〜 ${fDay(st.newest)} · 自動では消えません`));
+  const ask=S.storeAsk,cancel=()=>{S.storeAsk=null;renderStorage()};
+  // 押してすぐには消さず、同じ行で「消すと元に戻せません」と確かめる
+  const confirmRow=(r,kind,warn,yes,act,btnText)=>{
+    if(ask&&ask.kind===kind){const y=el('button','btn danger sm',yes);y.onclick=act;const n=el('button','btn ghost sm','やめる');n.onclick=cancel;r.append(el('span','sub',warn),y,n)}
+    else{const b=el('button','btn ghost sm',btnText);b.onclick=()=>{S.storeAsk={kind};renderStorage()};r.append(b)}};
+  const clear=async body=>{try{const r=await post('/api/history/clear',body);S.store=r.storage;S.storeMsg=`${r.deleted.toLocaleString()} 件を削除しました。いまのデータ量は ${fBytes(r.storage.bytes)} です。`}catch(e){S.storeMsg='削除できませんでした: '+e.message}S.storeAsk=null;renderStorage()};
+  // これからの記録間隔と、すでにあるログの間引き (平均化。Wh はほぼ変わらない)
+  const ri=el('div','row');const si=el('select');
+  for(const v of [10,30,60]){const o=el('option','',v+'秒ごと');o.value=v;si.append(o)}
+  si.value=S.sampleInt||10;
+  si.onchange=async()=>{try{const r=await post('/api/settings',{sample_interval:+si.value});S.sampleInt=r.sample_interval;S.storeMsg='記録間隔を '+si.value+' 秒にしました'}catch(e){S.storeMsg='変更できませんでした: '+e.message}renderStorage()};
+  ri.append(el('div','grow','これからの記録間隔'),si);box.append(ri);
+  const rc=el('div','row');const cg=el('div','grow','いまある履歴を 30 秒ごとの平均に間引く');cg.append(el('div','note','直近も含みます。電力量はほぼ変わりません'));rc.append(cg);
+  confirmRow(rc,'compact','瞬間のピークは丸まります','間引く',async()=>{try{const r=await post('/api/history/compact',{interval:30});S.store=r.storage;S.storeMsg=`${r.before.toLocaleString()} 件 → ${r.after.toLocaleString()} 件にしました。いまのデータ量は ${fBytes(r.storage.bytes)} です。`}catch(e){S.storeMsg='間引けませんでした: '+e.message}S.storeAsk=null;renderStorage()},'間引く…');
+  box.append(rc);
   // 古いものだけ
   const days=S.storeDays||90;const sel=el('select');for(const d of [7,30,90,180,365]){const o=el('option','',d+'日');o.value=d;sel.append(o)}sel.value=days;sel.onchange=()=>{S.storeDays=+sel.value;S.storeAsk=null;renderStorage()};
   const r0=el('div','row');const g0=el('div','grow g-nw');g0.append(sel,document.createTextNode(' より前の履歴を削除'));r0.append(g0);
-  if(ask&&ask.kind==='old'){const y=el('button','btn danger sm','削除する');y.onclick=()=>run({older_than_days:days});const n=el('button','btn ghost sm','やめる');n.onclick=()=>{S.storeAsk=null;renderStorage()};r0.append(el('span','sub','消すと元に戻せません'),y,n)}
-  else{const b=el('button','btn ghost sm','削除…');b.onclick=()=>{S.storeAsk={kind:'old'};renderStorage()};r0.append(b)}
-  box.append(r0);
-  if(cur)row(`「${cur.name}」の履歴をすべて削除`,'dev',{dev:cur.id},'削除…');
-  row('すべての機器の履歴をすべて削除','all',{},'削除…');
-  if(!REMOTE){
-    // 記録間隔 (これから) と、すでにあるログの間引き (平均化。Wh はほぼ変わらない)
-    const ri=el('div','row');const rg=el('div','grow g-nw');const si=el('select');
-    for(const v of [10,30,60]){const o=el('option','',v+'秒ごと');o.value=v;si.append(o)}
-    si.value=S.sampleInt||10;
-    si.onchange=async()=>{try{const r=await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sample_interval:+si.value})});S.sampleInt=r.sample_interval;S.storeMsg='記録間隔を '+si.value+' 秒にしました'}catch(e){S.storeMsg='変更できませんでした: '+e.message}renderStorage()};
-    rg.append(document.createTextNode('これからの記録間隔 '),si);ri.append(rg);box.append(ri);
-    const rc=el('div','row');rc.append(el('div','grow','いまある履歴をすべて 30 秒ごとの平均に間引く (直近も含む。電力量はほぼ変わりません)'));
-    if(ask&&ask.kind==='compact'){const y=el('button','btn danger sm','間引く');y.onclick=async()=>{try{const r=await post('/api/history/compact',{interval:30});S.store=r.storage;S.storeMsg=`${r.before.toLocaleString()} 件 → ${r.after.toLocaleString()} 件にしました。いまのデータ量は ${fBytes(r.storage.bytes)} です。`}catch(e){S.storeMsg='間引けませんでした: '+e.message}S.storeAsk=null;renderStorage();if(S.tab==='history')loadHistory()};
-      const n=el('button','btn ghost sm','やめる');n.onclick=()=>{S.storeAsk=null;renderStorage()};rc.append(el('span','sub','瞬間のピークは丸まります'),y,n)}
-    else{const b=el('button','btn ghost sm','間引く…');b.onclick=()=>{S.storeAsk={kind:'compact'};renderStorage()};rc.append(b)}
-    box.append(rc);
-    box.append(el('div','sub','直近3日は細かいまま残し、それより古い日は、節電記録を確定してから自動で30秒平均に間引きます。節電の記録は別テーブルなので、履歴を間引いたり消したりしても残ります。'));
-  }
+  confirmRow(r0,'old','消すと元に戻せません','削除する',()=>clear({older_than_days:days}),'削除…');box.append(r0);
+  // 機器ごと (件数と、いちばん古い日付も同じ行に出す)
+  for(const d of st.devices){const r=el('div','row');const g=el('div','grow',`「${d.name}」の履歴`);
+    g.append(el('div','note',`${d.samples.toLocaleString()} 件 (${fDay(d.oldest)} 〜)`));r.append(g);
+    confirmRow(r,'dev:'+d.id,'消すと元に戻せません','削除する',()=>clear({dev:d.id}),'削除…');box.append(r)}
+  const ra=el('div','row');ra.append(el('div','grow','すべての機器の履歴'));
+  confirmRow(ra,'all','消すと元に戻せません','削除する',()=>clear({}),'すべて削除…');box.append(ra);
   if(S.storeMsg)box.append(el('div','okmsg',S.storeMsg));
-  for(const d of st.devices){const r=el('div','sub',`${d.name}: ${d.samples.toLocaleString()} 件 (${fDay(d.oldest)} 〜)`);box.append(r)}
+  box.append(el('div','note','直近3日は細かいまま残し、それより古い日は、節電記録を確定してから自動で30秒平均に間引きます。節電の記録は別テーブルなので、履歴を間引いたり消したりしても残ります。'));
+}
+
+/* ───────── 設定: 電気代の単価と天気の場所 ───────── */
+async function loadPrefs(){
+  let r;try{r=await api('/api/settings')}catch(e){return}
+  S.place=r.location||null;const pi=$('d-price');if(document.activeElement!==pi)pi.value=r.price_per_kwh;
+  $('d-place').textContent=placeName(S.place);
+}
+function initPrefsUI(){
+  const pi=$('d-price');pi.onchange=async()=>{const v=parseFloat(pi.value);if(!(v>=0))return;
+    try{await post('/api/settings',{price_per_kwh:v})}catch(e){}loadPrefs()};
+  const res=$('d-place-res'),qi=$('d-place-q');
+  const setPlace=async loc=>{try{await post('/api/settings',{location:loc})}
+    catch(e){res.textContent='保存できませんでした: '+e.message;return}res.replaceChildren();qi.value='';loadPrefs()};
+  const search=async()=>{const q=qi.value.trim();if(!q)return;res.textContent='探しています…';
+    let r;try{r=await api('/api/geocode?q='+encodeURIComponent(q))}catch(e){res.textContent='探せませんでした: '+e.message;return}
+    res.replaceChildren();if(!r.results.length){res.textContent='見つかりませんでした';return}
+    for(const x of r.results){const b=el('button','btn ghost sm',x.name);b.onclick=()=>setPlace(x);res.append(b)}
+    if(S.place){const b=el('button','btn ghost sm','天気を記録しない');b.onclick=()=>setPlace(null);res.append(b)}};
+  $('d-place-go').onclick=search;qi.onkeydown=e=>{if(e.key==='Enter')search()};
 }
 
 /* ───────── 機器 (登録・一覧・スキャン) ───────── */
@@ -1035,7 +1081,7 @@ function renderDevices(force){
   if(!force&&sig===S.regSig)return;
   if(!force&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#reg'))return; // 入力中は作り直さない
   S.regSig=sig;const box=$('reg');box.replaceChildren();
-  if(!devs.length){box.append(el('div','sub','まだありません。下の「近くの機器を探す」から追加してください。'));return}
+  if(!devs.length){box.append(el('div','sub','まだありません。下の「機器を追加」か「クラウド」から追加してください。'));return}
   for(const d of devs){
     const row=el('div','row');const ic=el('span','ic');ic.innerHTML=iconSVG(d.icon,d.battery,devState(d),hasUsbOut(d));row.append(ic);
     const g=el('div','grow');
@@ -1182,14 +1228,32 @@ async function doScan(){
 
 /* ───────── 全体 ───────── */
 function setTab(t){
-  if(!['now','history','devices'].includes(t))t='now';
+  if(!['now','history','settings'].includes(t))t='now';
   if(t!==S.tab){location.href=PATHS[t];return}        // 別ページ (別URL)。ブラウザの戻る/進むもそのまま使える
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.tab===t));
   document.querySelectorAll('.tab').forEach(x=>x.hidden=x.id!=='tab-'+t);
-  document.title='Anker Monitor — '+{now:'いま',history:'履歴',devices:'機器'}[t];
+  $('top-main').hidden=t==='settings';$('top-set').hidden=t!=='settings';
+  document.title='Anker Monitor — '+{now:'いま',history:'履歴',settings:'設定'}[t];
   if(t==='now'){updateNow();refreshNow()}
   if(t==='history')initHistory();
-  if(t==='devices'){renderDevices(true);loadCloud();loadThisMac()}
+  if(t==='settings')initSettings();
+}
+/* ───────── 設定 (タブではなく別ページ。メニューバーアプリは専用のウィンドウで開く) ───────── */
+const SET_JUMP=[['devices','機器'],['add','追加'],['cloud','クラウド'],['prefs','電気代と天気'],['data','履歴のデータ'],['mac','この Mac']];
+function initSettings(){
+  // 戻る先は、来る前に見ていたページ。アプリの設定ウィンドウ (?w=1) には戻る先が無いので出さない
+  const back=$('set-back');let from='';try{from=new URL(document.referrer).pathname}catch(e){}
+  back.href=from==='/history'?'/history':'/';back.hidden=new URLSearchParams(location.search).get('w')==='1';
+  $('set-remote').hidden=!REMOTE;
+  if(REMOTE)return;
+  const jump=$('set-jump');jump.replaceChildren();
+  for(const [id,label] of SET_JUMP){const a=el('a','',label);a.href='#'+id;a.onclick=e=>{e.preventDefault();$(id).scrollIntoView({behavior:'smooth',block:'start'})};jump.append(a)}
+  initPrefsUI();renderDevices(true);
+  const loaded=Promise.allSettled([loadCloud(),loadThisMac(),loadStorage(),loadPrefs()]);
+  // 「機器を追加する」「変更」などから来たときは、その欄まで進める。
+  // 各欄の中身が入る前に進めると、上の欄が後から伸びて行き先がずれる
+  const target=SET_JUMP.some(([id])=>'#'+id===location.hash)?$(location.hash.slice(1)):null;
+  if(target)loaded.then(()=>target.scrollIntoView({block:'start'}));
 }
 /* ───────── 文字の大きさ (GQM と同じ: ボタン / ⌘+ ⌘- ⌘0。覚えておく) ───────── */
 const FS_STEPS=[0.85,1,1.15,1.3,1.5,1.75];
@@ -1203,14 +1267,18 @@ $('fs-dn').onclick=()=>fsBy(-1);$('fs-up').onclick=()=>fsBy(1);$('fs-pct').oncli
 document.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey))return;
   if(e.key==='+'||e.key==='='||e.key===';'){fsBy(1);e.preventDefault()}else if(e.key==='-'){fsBy(-1);e.preventDefault()}else if(e.key==='0'){setFS(1);e.preventDefault()}});
 setFS(parseFloat(lsGet('amon-fs','1'))||1,false);
+// 大きさは設定ページ (アプリでは別のウィンドウ) で変えるので、開いたままのページはここで追いつく
+const syncFS=()=>{const z=parseFloat(lsGet('amon-fs','1'))||1;if(z!==FS)setFS(z,false)};
+addEventListener('storage',e=>{if(e.key==='amon-fs')syncFS()});
+addEventListener('focus',syncFS);document.addEventListener('visibilitychange',syncFS);
 /* アプリの中 (WKWebView) のときだけ「ブラウザで開く」を出す */
 /* 古いリンク (#history / #devices) の互換 */
-if(PAGE==='now'&&['#history','#devices'].includes(location.hash))location.replace('/'+location.hash.slice(1));
+if(PAGE==='now'&&['#history','#devices'].includes(location.hash))location.replace(location.hash==='#history'?PATHS.history:PATHS.settings);
 let firstStatus=true;
 async function loadStatus(){
   try{S.status=await api('/status');$('foot').textContent='';
-    if(firstStatus){firstStatus=false;if(PAGE==='now'&&!S.status.devices.length&&!REMOTE)location.replace('/devices');else setTab(PAGE)}
-    if(S.tab==='now')updateNow();if(S.tab==='devices'){renderDevices(false);if(Date.now()-S.cloudAt>5000){S.cloudAt=Date.now();loadCloud()}}}
+    if(firstStatus){firstStatus=false;setTab(PAGE)}
+    if(S.tab==='now')updateNow();if(S.tab==='settings'&&!REMOTE){renderDevices(false);if(Date.now()-S.cloudAt>5000){S.cloudAt=Date.now();loadCloud()}}}
   catch(e){$('foot').textContent='バックエンドに接続できません'}
 }
 window.addEventListener('resize',()=>{if(S.tab==='now')for(const c of Object.values(S.cards))drawCard(c);if(S.tab==='history')drawHist()});

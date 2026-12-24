@@ -201,6 +201,16 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
     private var currentURL = baseURL
     private var baseObserver: NSObjectProtocol?
 
+    // 設定ウィンドウには操作バーを出さない (切り離す先も、ブラウザで開き直す用事も無い)
+    private let showsBar: Bool
+
+    init(showsBar: Bool = true) {
+        self.showsBar = showsBar
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) は使わない") }
+
     /// ポップオーバーのときだけ「ウィンドウで切り離し」を出す (ウィンドウ自身には要らない)
     var showsDetachButton = false { didSet { detachButton?.isHidden = !showsDetachButton } }
     private var detachButton: NSButton?
@@ -229,10 +239,13 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
         preferredContentSize = size
         let root = BackdropView(frame: NSRect(origin: .zero, size: size))
         root.autoresizesSubviews = true
+        view = root
 
-        web.frame = NSRect(x: 0, y: barH + 1, width: size.width, height: size.height - barH - 1)
+        let webY = showsBar ? barH + 1 : 0
+        web.frame = NSRect(x: 0, y: webY, width: size.width, height: size.height - webY)
         web.autoresizingMask = [.width, .height]
         root.addSubview(web)
+        guard showsBar else { return }
 
         let line = NSBox(frame: NSRect(x: 0, y: barH, width: size.width, height: 1))
         line.boxType = .separator
@@ -254,8 +267,6 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
         browser.autoresizingMask = [.minXMargin]  // 右に固定
         bar.addSubview(detach)
         bar.addSubview(browser)
-
-        view = root
     }
 
     @objc private func detachTapped() { onOpenWindow?(currentURL.path.isEmpty ? "/" : currentURL.path) }
@@ -269,7 +280,9 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
         guard baseObserver == nil else { return }
         baseObserver = NotificationCenter.default.addObserver(forName: baseURLChanged, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
-            let path = self.currentURL.path.isEmpty ? "/" : self.currentURL.path
+            // ?w=1 (設定ウィンドウの印) を落とさないように、クエリも持ち越す
+            var path = self.currentURL.path.isEmpty ? "/" : self.currentURL.path
+            if let q = self.currentURL.query { path += "?" + q }
             self.currentURL = URL(string: path, relativeTo: baseURL)?.absoluteURL ?? baseURL
             self.cookieReady = remoteToken == nil
             if self.web.url != nil { self.load() }
@@ -297,7 +310,7 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
         if web.url == nil { load() }
     }
 
-    /// 「/」(いま) / 「/history」(履歴) / 「/devices」(機器) のページを開く
+    /// 「/」(いま) / 「/history」(履歴) / 「/settings」(設定) のページを開く
     func show(path: String) {
         currentURL = URL(string: path, relativeTo: baseURL)?.absoluteURL ?? baseURL
         load()
@@ -305,6 +318,10 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
 
     /// 「ウィンドウで開く」が押されたときに呼ばれる (引数はページのパス)
     var onOpenWindow: ((String) -> Void)?
+
+    /// ページの中から設定へ進もうとしたときに呼ばれる (引数は設定ページの中の欄。「add」「prefs」など)。
+    /// 入れておくと、このビューの中では設定ページを開かない
+    var onOpenSettings: ((String?) -> Void)?
 
     /// ポップオーバーを開くたびに、最初のページ (いま) に戻す
     func goHomeIfNeeded() {
@@ -331,6 +348,12 @@ final class DashboardViewController: NSViewController, WKNavigationDelegate {
                 return
             }
             if navigationAction.targetFrame?.isMainFrame ?? true, url.host == baseURL.host {
+                // 「/devices」は設定ページの前の名前
+                if let openSettings = onOpenSettings, ["/settings", "/devices"].contains(url.path) {
+                    openSettings(url.fragment)
+                    decisionHandler(.cancel)
+                    return
+                }
                 currentURL = url  // やり直し (retry) と「開いているページ」の記憶用
             }
         }
@@ -634,6 +657,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
     private let popoverVC = DashboardViewController()
     private var window: NSWindow?
     private var windowVC: DashboardViewController?
+    private var settingsWindow: NSWindow?
+    private var settingsVC: DashboardViewController?
 
     private var backend: Process?
     private var lastBackendStart = Date.distantPast
@@ -665,6 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         _ = popoverVC.view          // 先に作って読み込みを始める (起動直後にクリックしても黒い画面にならないように)
         popoverVC.loadIfNeeded()
         popoverVC.onOpenWindow = { [weak self] path in self?.detachToWindow(path) }
+        popoverVC.onOpenSettings = { [weak self] part in self?.showSettings(part) }
 
         fetch()
         startPolling()
@@ -1043,7 +1069,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
             popover.performClose(nil)
         } else if let btn = statusItem.button {
             popoverVC.loadIfNeeded()
-            popoverVC.goHomeIfNeeded()  // いつも「いま」から始める (履歴・機器は別ページ)
+            popoverVC.goHomeIfNeeded()  // いつも「いま」から始める (履歴は別ページ)
             popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -1056,15 +1082,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
             it.target = self
             m.addItem(it)
         }
+        // 上から「開く」「設定」「接続先とバックエンド」「終了」の順
         add("ウィンドウで開く", #selector(openWindow), "0")
-        let fl = NSMenuItem(title: "ウィンドウを常に手前に表示", action: #selector(toggleFloating(_:)), keyEquivalent: "")
-        fl.target = self
-        fl.state = UserDefaults.standard.bool(forKey: "windowFloating") ? .on : .off
-        m.addItem(fl)
         add("履歴を開く", #selector(openHistory))
-        if !isRemote { add("機器を追加…", #selector(openDevices)) }  // リモートからは機器の操作はできない (403)
         add("ブラウザで開く", #selector(openBrowser))
         m.addItem(.separator())
+        add("設定…", #selector(openSettings), ",")
         let ns = NSMenu()
         for t in Self.eventToggles {
             let it = NSMenuItem(title: t.title, action: #selector(toggleEventNotification(_:)), keyEquivalent: "")
@@ -1083,6 +1106,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         let ni = NSMenuItem(title: "通知", action: nil, keyEquivalent: "")
         ni.submenu = ns
         m.addItem(ni)
+        let fl = NSMenuItem(title: "ウィンドウを常に手前に表示", action: #selector(toggleFloating(_:)), keyEquivalent: "")
+        fl.target = self
+        fl.state = UserDefaults.standard.bool(forKey: "windowFloating") ? .on : .off
+        m.addItem(fl)
+        m.addItem(.separator())
         if isRemote {
             let kind = remoteKind(baseURL)
             let info = NSMenuItem(title: "リモート表示: \(baseURL.host ?? "")" + (kind.isEmpty ? "" : " (\(kind))"),
@@ -1102,9 +1130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
             iv.submenu = sub
             m.addItem(iv)
         } else {
+            add("別の Mac を見る (リモート表示)…", #selector(editRemote))
             add("バックエンドのログを表示", #selector(revealLog))
             add("バックエンドを再起動", #selector(restartBackend))
-            add("別の Mac を見る (リモート表示)…", #selector(editRemote))
         }
         m.addItem(.separator())
         add("終了", #selector(quit), "q")
@@ -1124,6 +1152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         if window == nil {
             let vc = DashboardViewController()
             vc.onOpenWindow = { [weak self] _ in self?.window?.makeKeyAndOrderFront(nil) }  // すでにウィンドウ
+            vc.onOpenSettings = { [weak self] part in self?.showSettings(part) }
             // contentViewController 経由だと大きさが固定されることがあるので、ウィンドウを自分で作って、
             // 中身のビューだけ載せる (ドラッグで自由に拡大縮小できる)
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 720),
@@ -1155,9 +1184,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         window?.level = on ? .floating : .normal
     }
 
-    @objc private func openDevices() {
-        openWindow()
-        windowVC?.show(path: "/devices")
+    @objc private func openSettings() { showSettings(nil) }
+
+    /// 設定は専用のウィンドウで開く。part は設定ページの中の欄 (「add」「prefs」など。nil なら先頭)
+    private func showSettings(_ part: String?) {
+        popover.performClose(nil)
+        if settingsWindow == nil {
+            let vc = DashboardViewController(showsBar: false)
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 680),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                             backing: .buffered, defer: false)
+            w.contentView = vc.view
+            w.title = "Anker Monitor の設定"
+            w.contentMinSize = NSSize(width: 360, height: 400)
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            w.setFrameAutosaveName("AnkerMonitorSettings")
+            settingsWindow = w
+            settingsVC = vc
+        }
+        // ?w=1 を付けると、ページは「戻る」を出さない (ウィンドウには戻る先が無い)
+        settingsVC?.show(path: "/settings?w=1" + (part.map { "#" + $0 } ?? ""))
+        NSApp.setActivationPolicy(.regular)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     @objc private func openHistory() {
@@ -1166,7 +1217,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
     }
 
     func windowWillClose(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        // メインと設定のどちらかが残っている間は、Dock に出したままにする
+        let closing = notification.object as? NSWindow
+        let stillOpen = [window, settingsWindow].contains { w in
+            guard let w else { return false }
+            return w !== closing && w.isVisible
+        }
+        if !stillOpen { NSApp.setActivationPolicy(.accessory) }
     }
 
     private func installMainMenu() {
@@ -1174,6 +1231,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
+        let pref = NSMenuItem(title: "設定…", action: #selector(openSettings), keyEquivalent: ",")
+        pref.target = self
+        appMenu.addItem(pref)
+        appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Anker Monitor を終了",
                                    action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu

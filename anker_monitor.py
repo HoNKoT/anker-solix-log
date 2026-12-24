@@ -6,7 +6,7 @@
   http://localhost:19877/              ダッシュボード (dashboard.html)
   GET  /status                         登録機器の現在値とポート別の内訳 (メニューバーアプリが2秒おきに読む)
   GET  /api/history?dev=&from=&to=     履歴 (合計: 残量・入力・出力)。旧名 /history?dev=… も可
-  GET  /history, /devices              履歴ページ・機器ページ (同じ dashboard.html。パスでページを切り替える)
+  GET  /history, /settings             履歴ページ・設定ページ (同じ dashboard.html。パスでページを切り替える。/devices は旧名)
   GET  /ports?dev=&from=&to=           履歴 (ポート別の内訳と期間の集計)
   GET  /summary?dev=&from=&to=         期間の集計 (電力量Wh・最大値など)
   GET  /api/daily?from=&to=&dev=       日ごとの電力量 Wh (入力・出力・ソーラー・AC)
@@ -153,7 +153,8 @@ LAN_FLAG = DATA_DIR / "lan"  # このファイルがあれば、同じネット�
 SETTINGS_FILE = DATA_DIR / "settings.json"
 TOKEN_FILE = DATA_DIR / "api_token"  # あれば、このMac以外からの読み取りにこのトークンを求める (amon token new)
 TOKEN_COOKIE = "amon_token"
-PAGE_PATHS = ("/", "/index.html", "/history", "/devices")
+# /devices は設定を「機器」タブに置いていた頃のパス (ブックマークや古いアプリが開くので残す)
+PAGE_PATHS = ("/", "/index.html", "/history", "/settings", "/devices")
 
 
 def api_token() -> str | None:
@@ -2265,7 +2266,7 @@ def make_handler(mgr: Manager, loop: asyncio.AbstractEventLoop, loopback: bool):
                                 "daily": mgr.db.savings_rows(t0, t1, q.get("dev") or None),
                                 "weather": mgr.db.weather_rows(d0, d1)})
                     self._json(out)
-                elif u.path == "/api/this-mac":  # 「機器」タブの「この Mac」(このMacからだけ)
+                elif u.path == "/api/this-mac":  # 設定ページの「この Mac」(このMacからだけ)
                     self._json({"addresses": this_mac_addresses(self.server.server_address[1]),
                                 "lan": LAN_FLAG.exists(), "token": TOKEN_FILE.exists()})
                 elif u.path == "/api/shell-path":
@@ -2388,7 +2389,7 @@ def make_handler(mgr: Manager, loop: asyncio.AbstractEventLoop, loopback: bool):
     return Handler
 
 
-LAN_READ_PATHS = {"/", "/index.html", "/history", "/status", "/ports", "/summary", "/api/daily", "/api/history",
+LAN_READ_PATHS = {"/", "/index.html", "/history", "/settings", "/status", "/ports", "/summary", "/api/daily", "/api/history",
                   "/api/history-devices", "/api/storage", "/api/settings", "/api/raw", "/api/weather-hourly", "/favicon.ico"}
 
 
