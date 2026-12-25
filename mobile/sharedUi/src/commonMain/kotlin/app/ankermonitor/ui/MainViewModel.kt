@@ -7,6 +7,7 @@ import app.ankermonitor.shared.Connection
 import app.ankermonitor.shared.EnergyReport
 import app.ankermonitor.shared.HourlyWeather
 import app.ankermonitor.shared.Loaded
+import app.ankermonitor.shared.currentDayOf
 import app.ankermonitor.shared.currentMonthOf
 import app.ankermonitor.shared.summarizeEnergy
 import app.ankermonitor.shared.FetchResult
@@ -20,6 +21,8 @@ import app.ankermonitor.shared.problem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -29,6 +32,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+
+/** 月ごと・今日の電力量を読み直す間隔。全期間を読むので、3 秒おきの /status よりずっと間を空ける */
+private const val ENERGY_RELOAD_MILLIS = 60_000L
 
 sealed interface ConnectionState {
     data object Loading : ConnectionState
@@ -100,22 +106,36 @@ class MainViewModel(
         }
     }
 
-    private val _energy = MutableStateFlow<EnergyState>(EnergyState.Loading)
-    val energy: StateFlow<EnergyState> = _energy.asStateFlow()
-    private var energyJob: Job? = null
+    // 読めなかったときに出したままにする、最後に読めた値 (接続先を変えたら使わない)
+    private var lastEnergy: Pair<Connection, EnergyState.Loaded>? = null
 
-    /** 月ごとのタブを開いたときに読む。読み直す間は前の表を出したままにする */
-    fun loadEnergy() {
-        val c = (connection.value as? ConnectionState.Set)?.connection ?: return
-        energyJob?.cancel()
-        if (_energy.value !is EnergyState.Loaded) _energy.value = EnergyState.Loading
-        energyJob = viewModelScope.launch {
-            val now = currentTimeMillis()
-            when (val r = api.fetchDaily(c, now / 1000)) {
-                is Loaded.Ok -> _energy.value =
-                    EnergyState.Loaded(summarizeEnergy(r.value, currentMonthOf(now, r.value.tzOffset)))
-                is Loaded.Failed -> if (_energy.value !is EnergyState.Loaded) _energy.value = EnergyState.Failed(r.problem.message)
+    // 「今日」は時間とともに進み、日付も変わる。開いたときに 1 回読むだけだと、開いたままの画面や
+    // 翌朝に戻ってきた画面に古い値が残るので、monitor と同じく見えている間だけ読み直す
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val energy: StateFlow<EnergyState> = connection
+        .flatMapLatest { state ->
+            if (state !is ConnectionState.Set) {
+                flowOf<EnergyState>(EnergyState.Loading)
+            } else {
+                flow {
+                    while (true) {
+                        emit(loadEnergy(state.connection))
+                        delay(ENERGY_RELOAD_MILLIS)
+                    }
+                }
             }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EnergyState.Loading)
+
+    private suspend fun loadEnergy(c: Connection): EnergyState {
+        val now = currentTimeMillis()
+        return when (val r = api.fetchDaily(c, now / 1000)) {
+            is Loaded.Ok -> {
+                val tz = r.value.tzOffset
+                EnergyState.Loaded(summarizeEnergy(r.value, currentMonthOf(now, tz), today = currentDayOf(now, tz)))
+                    .also { lastEnergy = c to it }
+            }
+            is Loaded.Failed -> lastEnergy?.takeIf { it.first == c }?.second ?: EnergyState.Failed(r.problem.message)
         }
     }
 

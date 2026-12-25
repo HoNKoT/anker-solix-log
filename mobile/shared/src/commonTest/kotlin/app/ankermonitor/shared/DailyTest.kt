@@ -71,6 +71,53 @@ class DailyTest {
     }
 
     @Test
+    fun バイパスの出力はソーラーの貯めを使わない() {
+        val res = parseDaily(
+            """{"rows":[{"dev":"a","day":"2026-11-15","wh_in":1300,"wh_out":500,"wh_solar":1000,"wh_bypass":300}],"settings":{}}""",
+        )
+        val m = summarizeEnergy(res, "2026-11").months.single().energy!!
+        assertEquals(200.0, m.days.single().whSaved)
+        assertEquals(300.0, m.days.single().whBypass)
+        assertEquals(300.0, m.whBypass)
+        assertTrue(m.hasBypass)
+    }
+
+    @Test
+    fun バイパスが無い月はバイパスを出さない() {
+        val r = report(row("a", "2026-11-15", whIn = 100.0, whOut = 100.0))
+        assertFalse(r.months.first().energy!!.hasBypass)
+    }
+
+    @Test
+    fun 小数2桁のkWhで0_00としか出ないTransferとバイパスは出さない() {
+        val res = parseDaily(
+            """{"rows":[{"dev":"a","day":"2026-11-15","wh_in":104,"wh_out":104,"wh_xfer_out":4,"wh_bypass":4}],"settings":{}}""",
+        )
+        val m = summarizeEnergy(res, "2026-11").months.single().energy!!
+        assertEquals(4.0, m.whTransfer)
+        assertFalse(m.hasTransfer)
+        assertFalse(m.hasBypass)
+    }
+
+    @Test
+    fun kWhで0_01と出る量からTransferとバイパスを出す() {
+        val res = parseDaily(
+            """{"rows":[{"dev":"a","day":"2026-11-15","wh_in":105,"wh_out":105,"wh_xfer_out":5,"wh_bypass":5}],"settings":{}}""",
+        )
+        val m = summarizeEnergy(res, "2026-11").months.single().energy!!
+        assertTrue(m.hasTransfer)
+        assertTrue(m.hasBypass)
+    }
+
+    @Test
+    fun 今日を渡すとその日のぶんを取り出す() {
+        val res = DailyResponse(rows = listOf(row("a", "2026-11-14", whOut = 100.0), row("a", "2026-11-15", whOut = 40.0)))
+        assertEquals(40.0, summarizeEnergy(res, "2026-11", today = "2026-11-15").today?.whOut)
+        assertNull(summarizeEnergy(res, "2026-11", today = "2026-11-16").today)
+        assertNull(summarizeEnergy(res, "2026-11").today)
+    }
+
+    @Test
     fun 全機器のTransferは送り側だけ数える() {
         val r = report(
             row("c2000", "2026-11-15", xOut = 92.0, xlOut = 6.0),
@@ -147,6 +194,8 @@ class DailyTest {
         val millis = 1_793_460_600_000L
         assertEquals("2026-11", currentMonthOf(millis, 9 * 3600))
         assertEquals("2026-10", currentMonthOf(millis, 0))
+        assertEquals("2026-11-01", currentDayOf(millis, 9 * 3600))
+        assertEquals("2026-10-31", currentDayOf(millis, 0))
     }
 
     @Test

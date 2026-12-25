@@ -77,9 +77,12 @@ class AnkerApi(
     suspend fun fetchHourlyWeather(connection: Connection): Loaded<HourlyWeather> =
         get(connection, "/api/weather-hourly", 45_000, ::parseHourlyWeather).toLoaded(connection)
 
-    /** 日ごとの電力量。ソーラーの貯めを最初から積み上げるので全期間 (from=0) を読む */
+    /**
+     * 日ごとの電力量。ソーラーの貯めを最初から積み上げるので全期間 (from=0) を読む。
+     * to を今にすると今日 (途中まで) の行が返らない (バックエンドは to の日より前の日だけ返す) ので、明日を渡す
+     */
     suspend fun fetchDaily(connection: Connection, nowSec: Long): Loaded<DailyResponse> =
-        get(connection, "/api/daily?from=0&to=$nowSec", 30_000, ::parseDaily).toLoaded(connection)
+        get(connection, "/api/daily?from=0&to=${nowSec + 86_400}", 30_000, ::parseDaily).toLoaded(connection)
 
     private sealed interface Fetched<out T> {
         data class Ok<T>(val value: T, val baseUrl: String) : Fetched<T>

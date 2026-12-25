@@ -10,7 +10,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.ankermonitor.ui.AnkerTheme
 import app.ankermonitor.ui.App
 import app.ankermonitor.ui.MainViewModel
-import app.ankermonitor.work.StatusRefreshWorker
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels {
@@ -18,7 +17,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 val container = appContainer
                 MainViewModel(container.storage, container.api, container.poller) {
-                    StatusRefreshWorker.refreshNow(applicationContext)
+                    container.refreshWidget()
                 }
             }
         }
@@ -34,6 +33,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        appContainer.pushToWidgetOnNextSuccess()
+        appContainer.refreshWidget()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // アプリを離れてホーム画面に戻ると、次に目に入るのはウィジェット。画面の回転では読み直さない
+        if (!isChangingConfigurations) appContainer.refreshWidget()
     }
 }

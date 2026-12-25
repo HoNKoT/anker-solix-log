@@ -15,6 +15,7 @@ import app.ankermonitor.shared.DailySettings
 import app.ankermonitor.shared.HourlyWeather
 import app.ankermonitor.shared.Share
 import app.ankermonitor.shared.StatusResponse
+import app.ankermonitor.shared.Switches
 import app.ankermonitor.shared.WeatherCurrent
 import app.ankermonitor.shared.WeatherDay
 import app.ankermonitor.shared.WeatherHour
@@ -41,6 +42,12 @@ object PreviewSamples {
         state = "connected", battery = 82.0, powerIn = 0.0, powerOut = 65.0, charging = "DISCHARGING", via = "cloud",
         remainingHours = 3.5,
         shared = listOf(Share("in_usb", "in", 27.0, "c1000-1", "リビングの C1000", sent = 30.0, recv = 27.0)),
+    )
+    // Time-of-Use で残量が下限 (20%) に着き、AC 入力をそのまま AC 出力へ流している (バイパス)
+    val bypassing = Device(
+        id = "c2000-1", name = "書斎の C2000", modelLabel = "C2000 Gen 2", icon = "large",
+        state = "connected", battery = 20.0, powerIn = 482.0, powerOut = 480.0, charging = "IDLE", via = "ble",
+        bypassW = 480.0, usageMode = 1.0, backupSoc = 20.0, switches = Switches(acOut = true, dcOut = false),
     )
     val searching = Device(
         id = "f3800-1", name = "F3800", modelLabel = "F3800", icon = "large",
@@ -94,10 +101,13 @@ object PreviewSamples {
         day("2026-11-15", 0.0, 240.0, 0.0, 63, 12.0, 9.0, 0.0)
         day("2026-11-16", 1320.0, 330.0, 270.0, 1, 17.0, 7.0, 8.9)
         day("2026-11-17", 640.0, 150.0, 120.0, 2, 18.0, 9.0, 4.1)
+        // 16 日と 17 日は、夜に書斎の C2000 がバイパスで AC を流した
+        rows += DailyRow(dev = "c2000-1", day = "2026-11-16", whIn = 420.0, whOut = 420.0, whBypass = 420.0)
+        rows += DailyRow(dev = "c2000-1", day = "2026-11-17", whIn = 310.0, whOut = 310.0, whBypass = 310.0)
         DailyResponse(rows = rows, settings = DailySettings(pricePerKwh = 39.5), weather = weather, tzOffset = 9 * 3600)
     }
 
-    val energyReport = summarizeEnergy(daily, currentMonth = "2026-11")
+    val energyReport = summarizeEnergy(daily, currentMonth = "2026-11", today = "2026-11-17")
 }
 
 @Preview
@@ -147,6 +157,22 @@ fun MonitorScreenEmptyPreview() = AnkerTheme(dark = false, dynamicColor = false)
 
 @Preview
 @Composable
+fun MonitorScreenBypassPreview() = AnkerTheme(dark = false, dynamicColor = false) {
+    MonitorScreen(
+        connection = PreviewSamples.connection,
+        state = MonitorState(
+            StatusResponse(devices = listOf(PreviewSamples.bypassing, PreviewSamples.discharging)),
+            PreviewSamples.FETCHED_AT,
+            problem = null,
+            loading = false,
+        ),
+        onOpenSettings = {},
+        energy = EnergyState.Loaded(PreviewSamples.energyReport),
+    )
+}
+
+@Preview
+@Composable
 fun SetupScreenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
     SetupScreen(initial = null, onSave = { _, _, _ -> SaveResult.Saved }, onDone = {}, onCancel = null)
 }
@@ -184,7 +210,7 @@ fun EnergyScreenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
 @Composable
 fun EnergyScreenOpenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
     androidx.compose.material3.Surface {
-        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11"))
+        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11", "2026-10"))
     }
 }
 
@@ -192,7 +218,7 @@ fun EnergyScreenOpenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
 @Composable
 fun EnergyScreenOpenDarkPreview() = AnkerTheme(dark = true, dynamicColor = false) {
     androidx.compose.material3.Surface {
-        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11"))
+        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11", "2026-10"))
     }
 }
 
@@ -204,6 +230,7 @@ val screenshotPreviews: List<Pair<String, @Composable () -> Unit>> = listOf<Pair
     "monitor_unreachable" to { MonitorScreenUnreachablePreview() },
     "monitor_empty" to { MonitorScreenEmptyPreview() },
     "monitor_hourly" to { MonitorScreenHourlyPreview() },
+    "monitor_bypass" to { MonitorScreenBypassPreview() },
     "energy" to { EnergyScreenPreview() },
     "energy_open" to { EnergyScreenOpenPreview() },
     "energy_open_dark" to { EnergyScreenOpenDarkPreview() },

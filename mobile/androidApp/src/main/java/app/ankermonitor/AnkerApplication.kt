@@ -10,7 +10,13 @@ import app.ankermonitor.shared.StatusPoller
 import app.ankermonitor.shared.StatusResponse
 import app.ankermonitor.shared.createAnkerHttpClient
 import app.ankermonitor.widget.AnkerWidget
+import app.ankermonitor.widget.WidgetRefresher
+import app.ankermonitor.widget.WidgetWakeReceiver
 import app.ankermonitor.work.StatusRefreshWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AnkerApplication : Application() {
     lateinit var container: AppContainer
@@ -20,6 +26,8 @@ class AnkerApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         StatusRefreshWorker.schedulePeriodic(this)
+        // アラームは再起動や強制停止で消えるので、プロセスが立ち上がるたびに入れ直す
+        WidgetWakeReceiver.scheduleIfNeeded(this)
     }
 }
 
@@ -30,13 +38,16 @@ class AppContainer(context: Context) {
     val storage = DataStoreMonitorStorage(appContext)
     val api = AnkerApi(createAnkerHttpClient())
     val poller = StatusPoller(api, onSuccess = ::pushToWidget)
+    val widgetRefresher = WidgetRefresher(appContext, api, storage)
+
+    // 画面を閉じた後も読み終えるまで続けたいので、画面ではなくアプリの寿命に合わせる
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Volatile
     private var lastWidgetPushMillis = 0L
 
-    /** 次に読めた値を、待たずにウィジェットへ反映させる (アプリを開いたとき) */
-    fun pushToWidgetOnNextSuccess() {
-        lastWidgetPushMillis = 0L
+    fun refreshWidget() {
+        scope.launch { widgetRefresher.refresh() }
     }
 
     // 画面は 3 秒おきに読むが、ウィジェットの描き直しと DataStore への書き込みは 1 分に 1 回で足りる

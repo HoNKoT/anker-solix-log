@@ -7,8 +7,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -18,20 +18,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// ダッシュボード (dashboard.html) の --in / --out / --sub
+// 端末の設定ではなく、いまのテーマの明暗で決める (Preview は端末が明るいまま AnkerTheme(dark = true) で暗くするので、
+// 端末の設定を見ると暗い画面に明るい画面用の色が出る)
 @Composable
-fun flowInColor(): Color = if (isSystemInDarkTheme()) Color(0xFF34C759) else Color(0xFF1F9D55)
+private fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+// ダッシュボード (dashboard.html) の --in / --out / --sub / --pass
+@Composable
+fun flowInColor(): Color = if (isDarkTheme()) Color(0xFF34C759) else Color(0xFF1F9D55)
 
 @Composable
-fun flowOutColor(): Color = if (isSystemInDarkTheme()) Color(0xFFFF9F0A) else Color(0xFFE8590C)
+fun flowOutColor(): Color = if (isDarkTheme()) Color(0xFFFF9F0A) else Color(0xFFE8590C)
 
 @Composable
-fun flowOffColor(): Color = if (isSystemInDarkTheme()) Color(0xFF9A9AA0) else Color(0xFF6E6E73)
+fun flowOffColor(): Color = if (isDarkTheme()) Color(0xFF9A9AA0) else Color(0xFF6E6E73)
+
+/** ダッシュボードの --pass (AC 入力をそのまま AC 出力へ流しているバイパス) */
+@Composable
+fun flowBypassColor(): Color = if (isDarkTheme()) Color(0xFFB392FF) else Color(0xFF7C3AED)
+
+/** ダッシュボードの Transfer (.xf)。明るい画面でも暗い画面でも同じ色 */
+fun flowTransferColor(): Color = Color(0xFF14B8A6)
 
 private const val CYCLE_MILLIS = 1_200
 private const val DELAY_FRACTION = 0.2f / 1.2f
