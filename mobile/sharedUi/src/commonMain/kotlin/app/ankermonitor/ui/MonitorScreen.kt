@@ -62,6 +62,7 @@ import app.ankermonitor.shared.label
 import app.ankermonitor.shared.flowOutWatts
 import app.ankermonitor.shared.outputIsBypass
 import app.ankermonitor.shared.powerFlow
+import app.ankermonitor.shared.showsKwh
 import app.ankermonitor.shared.stateLabel
 import app.ankermonitor.shared.statusChips
 import app.ankermonitor.shared.transferLabel
@@ -171,23 +172,22 @@ private fun NowContent(
     }
 }
 
-/** ダッシュボードの「いま」の一番上と同じ、今日のぶんの電力量 (全機器の合計) */
+/** ダッシュボードの「いま」の一番上と同じ、今日のぶんの電力量 (全機器の合計)。項目は 月ごと タブと同じ色と印で出す */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TodayCard(today: DayEnergy, report: EnergyReport) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("今日", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat(yen(report.yenOf(today.whSaved)), "円", "節約", Modifier.weight(1f))
-                Stat(kwh(today.whIn), "kWh", "入力", Modifier.weight(1f))
-                Stat(kwh(today.whOut), "kWh", "出力", Modifier.weight(1f))
-            }
-            if (today.whBypass >= 0.5) {
-                Text(
-                    "バイパス ${kwh(today.whBypass)} kWh · 入力・出力の両方に含む",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = flowBypassColor(),
-                )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                MarkStat(EnergyMark.SAVED, yen(report.yenOf(today.whSaved)), "円")
+                MarkStat(EnergyMark.IN, kwh(today.whIn), "kWh")
+                MarkStat(EnergyMark.OUT, kwh(today.whOut), "kWh")
+                if (showsKwh(today.whBypass)) MarkStat(EnergyMark.BYPASS, kwh(today.whBypass), "kWh")
             }
         }
     }

@@ -210,7 +210,7 @@ fun EnergyScreenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
 @Composable
 fun EnergyScreenOpenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
     androidx.compose.material3.Surface {
-        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11"))
+        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11", "2026-10"))
     }
 }
 
@@ -218,7 +218,7 @@ fun EnergyScreenOpenPreview() = AnkerTheme(dark = false, dynamicColor = false) {
 @Composable
 fun EnergyScreenOpenDarkPreview() = AnkerTheme(dark = true, dynamicColor = false) {
     androidx.compose.material3.Surface {
-        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11"))
+        EnergyContent(EnergyState.Loaded(PreviewSamples.energyReport), initialOpen = setOf("2026-11", "2026-10"))
     }
 }
 

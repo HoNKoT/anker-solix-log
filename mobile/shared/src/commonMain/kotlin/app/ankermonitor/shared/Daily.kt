@@ -69,11 +69,11 @@ data class MonthEnergy(
     val days: List<DayEnergy>,
     val whBypass: Double = 0.0,
 ) {
-    /** 月の Transfer が 0.05 Wh 以上なら、日の表に Transfer の列を出す */
-    val hasTransfer: Boolean get() = whTransfer >= 0.05
+    /** 月の Transfer が 0.00 kWh としか出ないなら、まとめにも日の表にも Transfer を出さない */
+    val hasTransfer: Boolean get() = showsKwh(whTransfer)
 
-    /** 月のバイパスが 0.5 Wh 以上なら、まとめと日の表にバイパスを出す */
-    val hasBypass: Boolean get() = whBypass >= 0.5
+    /** 月のバイパスが 0.00 kWh としか出ないなら、まとめにも日の表にもバイパスを出さない */
+    val hasBypass: Boolean get() = showsKwh(whBypass)
 }
 
 /** 一覧の 1 行。記録の無い月は [energy] が null (「記録はありません」) */

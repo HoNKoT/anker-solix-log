@@ -20,6 +20,9 @@ fun fixed(value: Double, digits: Int): String {
 /** Wh → kWh の小数 2 桁 (単位なし)。例: 1234.0 → "1.23" */
 fun kwh(wh: Double): String = fixed(wh / 1000, 2)
 
+/** 小数 2 桁の kWh で 0.00 としか出ない量は、画面に出さない (ダッシュボードの shown() と同じ) */
+fun showsKwh(wh: Double): Boolean = kwh(wh) != "0.00"
+
 /** 円の整数を 3 桁区切りで (単位なし)。例: 12345.6 → "12,346" */
 fun yen(value: Double): String {
     val n = value.roundToLong()
