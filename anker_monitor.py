@@ -288,6 +288,22 @@ def save_settings(new: dict) -> dict:
         if v not in (10, 30, 60):
             raise ValueError("履歴の間隔は 10 / 30 / 60 秒から選んでください")
         cur["sample_interval"] = v
+    if "cloud_map" in new:  # クラウドの項目名の割り当て。渡された内容で全部入れ替える (None か空なら全部既定に戻す)
+        over = {}
+        for key, names in (new["cloud_map"] or {}).items():
+            if key not in CLOUD_DEFAULT_MAP:
+                raise ValueError(f"割り当て先にない値です: {key}")
+            if not isinstance(names, list):
+                raise ValueError("項目名は並び (リスト) で渡してください")
+            names = [n for n in (str(x).strip() for x in names) if n]
+            if len(names) > CLOUD_MAP_MAX_KEYS or not all(CLOUD_KEY_RE.fullmatch(n) for n in names):
+                raise ValueError(f"項目名は英数字と _ で、1 つの値に {CLOUD_MAP_MAX_KEYS} 個までです")
+            if tuple(names) != CLOUD_DEFAULT_MAP[key]:  # 既定と同じ並びは保存しない (既定が変わったときに付いていけるように)
+                over[key] = names
+        if over:
+            cur["cloud_map"] = over
+        else:
+            cur.pop("cloud_map", None)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     SETTINGS_FILE.write_text(json.dumps(cur))
     apply_settings(cur)
@@ -427,8 +443,9 @@ def weather_loop(db: "HistoryDB") -> None:
 
 
 def apply_settings(cur: dict) -> None:
-    global SAMPLE_INTERVAL
+    global SAMPLE_INTERVAL, CLOUD_MAP
     SAMPLE_INTERVAL = int(cur.get("sample_interval") or 10)
+    CLOUD_MAP = cloud_map_of(cur)
 
 
 def device_id(address: str) -> str:
@@ -1472,19 +1489,55 @@ CLOUD_PORTS = [
     (("usbc_1_power",), "usb_c1"), (("usbc_2_power",), "usb_c2"), (("usbc_3_power",), "usb_c3"), (("usbc_4_power",), "usb_c4"),
     (("usba_1_power",), "usb_a1"), (("usba_2_power",), "usb_a2"),
 ]
+# ポート以外で、項目名を差し替えられる値: (キー, 表示名, 方式, 既定の項目名)。
+# first = 左から探して最初に数値が入っていた項目 / sum = 入っていた項目を全部足す
+CLOUD_SCALARS = [
+    ("battery", "残量 %", "first", ("battery_soc", "main_battery_soc")),
+    ("power_in", "入力の合計", "sum", ("ac_input_power_total", "dc_input_power_total")),
+    ("power_out", "出力の合計", "first", ("output_power_total",)),
+    ("temperature", "温度", "first", ("temperature",)),
+]
+CLOUD_DEFAULT_MAP: dict[str, tuple[str, ...]] = {
+    **{key: names for key, _label, _mode, names in CLOUD_SCALARS}, **{key: names for names, key in CLOUD_PORTS}}
+# いま使っている割り当て。設定 (cloud_map) で差し替えた値だけ既定と違う。
+# 割り当て先を増やせないのは、履歴の列 (log) がポートのキーで決まっているため
+CLOUD_MAP: dict[str, tuple[str, ...]] = dict(CLOUD_DEFAULT_MAP)
+CLOUD_KEY_RE = re.compile(r"[A-Za-z0-9_]{1,64}")
+CLOUD_MAP_MAX_KEYS = 8
+
+
+def cloud_map_of(cur: dict) -> dict[str, tuple[str, ...]]:
+    """設定の cloud_map (差し替えた値だけが入っている) を既定に重ねた、全部の値の割り当て。"""
+    over = cur.get("cloud_map") or {}
+    return {k: tuple(over[k]) if k in over else names for k, names in CLOUD_DEFAULT_MAP.items()}
+
+
+def _cfirst(d: dict, names) -> tuple[str | None, float | int | None]:
+    """names を左から見て、最初に数値が入っていた (項目名, 値)。どれにも無ければ (None, None)。"""
+    for n in names:
+        w = _cnum(d, n)
+        if w is not None:
+            return n, w
+    return None, None
 
 
 def cloud_read(v: dict) -> dict:
     """クラウド (MQTT) の値を、BLE と同じ形にそろえる。値は文字列で来るので _cnum で数に直す。"""
+    cmap = CLOUD_MAP  # 読んでいる途中で設定が変わっても、1 回の読み取りは同じ割り当てで通す
     values = {}
     usb_in = 0
+    solar_from = None
     dc_total = _cnum(v, "dc_output_power_total")
-    for names, key in CLOUD_PORTS:
-        w = _cnum(v, *names)
+    for _default, key in CLOUD_PORTS:
+        name, w = _cfirst(v, cmap[key])
         if w is None:
             continue
+        if key == "solar":
+            solar_from = name
         if key.startswith("usb_"):
-            st = _cnum(v, names[0].replace("_power", "_status"))
+            # 向きは「…_power」と対になる「…_status」にある。対の名前を作れない項目名では、その項目自身を状態として読まない
+            st_name = name.replace("_power", "_status")
+            st = _cnum(v, st_name) if st_name != name else None
             # usbc_N_power は向きを持たない。状態の項目が無い機種では、DC 出力の合計 (USB を含む) を超えるぶんは
             # 出力ではありえないので入力とみなす
             if st == USB_PORT_INPUT or (st is None and dc_total is not None and w >= 1 and w > dc_total + 1):
@@ -1494,8 +1547,8 @@ def cloud_read(v: dict) -> dict:
     if usb_in:
         values["in_usb"] = usb_in
         # dc_input_power_total は USB 入力も含んだ DC 入力の合計なので、そのままソーラーにすると USB 給電が太陽光に見える。
-        # photovoltaic_power がある機種 (C300 DC) はそれがソーラー。無い機種は合計から USB 入力を引いた残り
-        if _cnum(v, "photovoltaic_power") is None and "solar" in values:
+        # ソーラー専用の項目 (C300 DC の photovoltaic_power など) から読めたときは引かない
+        if solar_from == "dc_input_power_total":
             values["solar"] = max(0, values["solar"] - usb_in)
     # DC 出力の合計 (dc_output_power_total) は USB-C/A もシガーも全部入った値。
     # シガー専用の項目が無い機種 (C2000 Gen 2 など) は「合計 − USB」をシガーとする
@@ -1503,12 +1556,12 @@ def cloud_read(v: dict) -> dict:
     if "dc_out" not in values and dc_total is not None:
         rest = dc_total - usb_sum
         values["dc_out"] = rest if rest >= 1 else 0
-    p_in = _csum(v, "ac_input_power_total", "dc_input_power_total")
+    p_in = _csum(v, *cmap["power_in"])
     if p_in is None:
         p_in = _csum(v, "ac_input_power", "dc_input_power")
     if p_in is None and values:
         p_in = sum(w for k, w in values.items() if PORT_INFO[k][1] == "in") or None
-    p_out = _cnum(v, "output_power_total")
+    p_out = _cnum(v, *cmap["power_out"])
     if p_out is None:  # C300 DC などは合計の項目が無い: DC 出力の合計 (+AC 出力があれば足す)
         if dc_total is not None:
             p_out = dc_total + (values.get("ac_out") or 0)
@@ -1526,11 +1579,11 @@ def cloud_read(v: dict) -> dict:
         return None if x is None else bool(x)
 
     return {
-        "battery": whole(_cnum(v, "battery_soc", "main_battery_soc")),
+        "battery": whole(_cnum(v, *cmap["battery"])),
         "power_in": whole(p_in), "power_out": whole(p_out),
         "ports": build_ports({k: whole(w) for k, w in values.items()}, whole(p_in), whole(p_out)),
         "solar_in": whole(values.get("solar")),
-        "temperature": whole(_cnum(v, "temperature")),
+        "temperature": whole(_cnum(v, *cmap["temperature"])),
         "charging": derive_charging(status, whole(p_in), whole(p_out)),
         "remaining_h": rem if rem and rem > 0 else None,
         "firmware": v.get("sw_version"),
@@ -1571,10 +1624,29 @@ class CloudHub:
         if demo:
             self.creds = {"email": "demo@example.com", "country": "JP"}
             self.state = "connected"
+            # raw は SN の先頭 4 文字で引くので、デモの 2 台も先頭 4 文字を変えておく
             self.devices = [
-                {"sn": "DEMOSN0001", "name": "Anker SOLIX C2000 Gen 2", "pn": "A1783", "model": "c2000g2"},
-                {"sn": "DEMOSN0002", "name": "Anker SOLIX C300 DC", "pn": "", "model": "c300dc"},
+                {"sn": "DM2KSN0001", "name": "Anker SOLIX C2000 Gen 2", "pn": "A1783", "model": "c2000g2"},
+                {"sn": "DM3CSN0002", "name": "Anker SOLIX C300 DC", "pn": "", "model": "c300dc"},
             ]
+            usb = {f"usb{t}_{n}_{k}": x for t, n in (("c", 1), ("c", 2), ("c", 3), ("a", 1))
+                   for k, x in (("power", "0.000"), ("status", 0))}
+            now = time.time()
+            self.raw = {
+                "DM2K": {"at": now, "values": {
+                    **usb, "battery_soc": "69", "main_battery_soc": "69", "ac_input_power_total": "0",
+                    "dc_input_power_total": "0", "ac_output_power": "75", "output_power_total": "153",
+                    "dc_output_power_total": "78", "usbc_1_power": "35.000", "usbc_1_status": 1,
+                    "usbc_2_power": "18.000", "usbc_2_status": 1, "temperature": "27", "remaining_time_hours": 2.2,
+                    "usage_mode": 0, "backup_soc": "10", "ac_output_power_switch": 1, "dc_output_power_switch": 1,
+                    "device_pn": "A1783", "sw_version": "demo"}},
+                "DM3C": {"at": now, "values": {
+                    **usb, "usbc_4_power": "0.000", "usbc_4_status": 0, "usba_2_power": "0.000", "usba_2_status": 0,
+                    "battery_soc": "56", "photovoltaic_power": "204", "dc_input_power_total": "204",
+                    "dc_12v_1_power": "25.000", "dc_output_power_total": "107", "usbc_1_power": "52.000",
+                    "usbc_1_status": 1, "usbc_3_power": "30.000", "usbc_3_status": 1, "temperature": "27",
+                    "remaining_time_hours": 1.3, "dc_output_power_switch": 1, "sw_version": "demo"}},
+            }
 
     # ── 認証情報 (~/.anker-monitor/cloud.json, 自分だけ読める 0600) ──
     @staticmethod
@@ -1923,6 +1995,27 @@ def seed_demo_history(db: HistoryDB, devs: list[dict]) -> None:
                 if w > 0:
                     ports.append((ts, d["id"], key, w))
         db.insert(samples, ports)
+    # 履歴のページは月ごとにまとめる。先月より前の月の見え方も確かめられるように、ログの無い 75 日ぶんは
+    # 日ごとの集計と天気だけを入れておく (n = 何日前か。ログのある直近 3 日は天気だけ)
+    weather, savings = [], []
+    for n in range(0, 79):
+        day = time.strftime("%Y-%m-%d", time.localtime(now - n * 86400))
+        sun = round(max(0.0, 5.5 + 4.5 * math.sin(n * 1.7)), 1)
+        weather.append({"day": day, "code": 0 if sun > 7 else 2 if sun > 4 else 3 if sun > 1.5 else 61,
+                        "tmax": round(14 + 6 * math.sin(n / 9), 1), "tmin": round(5 + 4 * math.sin(n / 9), 1),
+                        "precip": 0 if sun > 1.5 else 6.5, "sun_h": sun, "rad_mj": round(sun * 1.6, 1)})
+        if n < 4:
+            continue
+        for d in devs:
+            cap = MODEL_WH.get(d["model"], 288)
+            solar, out = cap * 0.5 * sun / 10, cap * (0.35 + 0.1 * math.sin(n * 0.9))
+            savings.append((db._id_or_new(d["id"]), day, round(solar + cap * 0.05, 1), round(out, 1), round(solar, 1),
+                            round(cap * 0.05, 1), 0, round(cap * 0.03, 1), 24, now))
+    db.put_weather(weather)
+    with db.lock:
+        db.db.executemany("INSERT OR IGNORE INTO savings(dev,day,wh_in,wh_out,wh_solar,wh_ac,wh_saved,wh_loss,hours,updated) "
+                          "VALUES(?,?,?,?,?,?,?,?,?,?)", savings)
+        db.db.commit()
 
 
 # ───────────────────────── 全体の管理 ─────────────────────────
@@ -2116,6 +2209,35 @@ class Manager:
     def cloud_snapshot(self) -> dict:
         return self.cloud.snapshot({d["cloud_sn"] for d in self.registry.list() if d.get("cloud_sn")})
 
+    def cloud_map_view(self, full: bool) -> dict:
+        """クラウドの項目名の割り当てと、機器ごとに「その項目にいま入っている値」(read)。
+        read は項目の値そのもので、USB の向きなどを見たあとのポートの W とは限らない。
+        full のときだけ、届いている項目を全部付ける (この Mac 以外には、機器の設定値まで見せない)。"""
+        cmap = CLOUD_MAP
+        ble = {key: attr for attr, key, _label, _dir in PORT_PROPS}
+        rows = [(key, label, mode) for key, label, mode, _names in CLOUD_SCALARS]
+        rows += [(key, PORT_INFO[key][0], "first") for _names, key in CLOUD_PORTS]
+        fields = [{"key": key, "label": label, "mode": mode, "keys": list(cmap[key]),
+                   "default": list(CLOUD_DEFAULT_MAP[key]), "ble": ble.get(key)} for key, label, mode in rows]
+
+        def read(vals: dict, key: str, mode: str) -> dict | None:
+            if mode == "sum":
+                hit = [(n, w) for n in cmap[key] if (w := _cnum(vals, n)) is not None]
+                return {"v": sum(w for _n, w in hit), "from": " + ".join(n for n, _w in hit)} if hit else None
+            name, w = _cfirst(vals, cmap[key])
+            return None if w is None else {"v": w, "from": name}
+
+        names = {d["sn"][:4]: d["name"] for d in self.cloud.devices}
+        names.update({d["cloud_sn"][:4]: d["name"] for d in self.registry.list() if d.get("cloud_sn")})
+        devs = []
+        for k4, r in sorted(self.cloud.raw.items()):
+            dev = {"id": k4, "name": names.get(k4) or k4 + "…", "at": r["at"],
+                   "read": {key: read(r["values"], key, mode) for key, _label, mode in rows}}
+            if full:
+                dev["values"] = json.loads(json.dumps(r["values"], default=repr))
+            devs.append(dev)
+        return {"fields": fields, "devices": devs}
+
 
 # ───────────────────────── HTTP ─────────────────────────
 def nice_bucket(span: float) -> int:
@@ -2153,7 +2275,7 @@ def make_handler(mgr: Manager, loop: asyncio.AbstractEventLoop, loopback: bool):
             LAN に公開しているときは、このMac以外からは「見るだけ」: 読み取り用のパスだけ許し、
             ログイン情報・機器の操作・履歴の削除・設定の変更はできない。"""
             ip = self.client_address[0]
-            if ip not in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and not loopback:
+            if ip not in LOCAL_IPS and not loopback:
                 if not self._token_ok():
                     return False
                 path = urlparse(self.path).path
@@ -2289,6 +2411,8 @@ def make_handler(mgr: Manager, loop: asyncio.AbstractEventLoop, loopback: bool):
                     self._json({k: list(v)[-n:] for k, v in mgr.cloud.recent.items()})
                 elif u.path == "/api/cloud":
                     self._json(mgr.cloud_snapshot())
+                elif u.path == "/api/cloud/map":
+                    self._json(mgr.cloud_map_view(full=self.client_address[0] in LOCAL_IPS))
                 elif u.path == "/api/scan-all":
                     self._json({"results": run_async(mgr.scan_all(), 60)})
                 elif u.path == "/api/scan":
@@ -2331,7 +2455,10 @@ def make_handler(mgr: Manager, loop: asyncio.AbstractEventLoop, loopback: bool):
                         mgr.cloud.save(email, pw, (b.get("country") or "JP").strip()[:2])
                     self._json({"ok": True})
                 elif u.path == "/api/settings":
-                    self._json(save_settings(b))
+                    try:
+                        self._json(save_settings(b))
+                    except ValueError as e:
+                        self._json({"error": str(e)}, 400)
                 elif u.path == "/api/history/compact":
                     if not loopback:
                         return self._json({"error": "間引きはこのMacの画面からだけできます"}, 403)
@@ -2390,7 +2517,9 @@ def make_handler(mgr: Manager, loop: asyncio.AbstractEventLoop, loopback: bool):
 
 
 LAN_READ_PATHS = {"/", "/index.html", "/history", "/settings", "/status", "/ports", "/summary", "/api/daily", "/api/history",
-                  "/api/history-devices", "/api/storage", "/api/settings", "/api/raw", "/api/weather-hourly", "/favicon.ico"}
+                  "/api/history-devices", "/api/storage", "/api/settings", "/api/raw", "/api/weather-hourly", "/favicon.ico",
+                  "/api/cloud/map"}
+LOCAL_IPS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
 
 # ───────────────────────── 起動 ─────────────────────────
