@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -143,7 +142,7 @@ private fun MonthCard(entry: MonthEntry, report: EnergyReport, past: Boolean, is
     }
 }
 
-/** 今月は全項目。先月より前は節約・ソーラー・出力と日照だけ (ダッシュボードの履歴と同じ絞り方) */
+/** 今月は全項目 (Transfer とバイパスは、あった月だけ)。先月より前は節約・ソーラー・出力と日照だけ (ダッシュボードの履歴と同じ絞り方) */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MonthSummary(e: MonthEnergy, report: EnergyReport, past: Boolean) {
@@ -173,10 +172,13 @@ private const val DAY_COL = 1.5f
 private const val NUM_COL = 1f
 // ロスの「(0.010 loss)」が 1 行に収まる幅
 private const val XFER_COL = 1.4f
+// 出力の下の「バイパス 0.31」が、幅 393pt 以上の画面で 1 行に収まる幅 (360dp ではラベルと数値の 2 行に折り返す)
+private const val OUT_BYPASS_COL = 1.4f
 
 @Composable
 private fun DayTable(e: MonthEnergy, report: EnergyReport, past: Boolean) {
     val hasX = !past && e.hasTransfer
+    val outCol = if (!past && e.hasBypass) OUT_BYPASS_COL else NUM_COL
     Column {
         HorizontalDivider()
         Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
@@ -188,26 +190,26 @@ private fun DayTable(e: MonthEnergy, report: EnergyReport, past: Boolean) {
             )
             if (!past) HeaderMark(EnergyMark.IN, NUM_COL)
             HeaderMark(EnergyMark.SOLAR, NUM_COL)
-            HeaderMark(EnergyMark.OUT, NUM_COL)
+            HeaderMark(EnergyMark.OUT, outCol)
             if (hasX) HeaderMark(EnergyMark.TRANSFER, XFER_COL)
-            // 節約の列は、値に付く「円」で分かるので見出しを出さない
-            Spacer(Modifier.weight(NUM_COL))
+            // 節約は値の横に「円」を書くので、見出しの単位の段は空ける (段は残して、印の高さをほかの列とそろえる)
+            HeaderMark(EnergyMark.SAVED, NUM_COL, unit = "")
         }
         HorizontalDivider()
-        e.days.forEach { d -> DayRow(d, report, past, hasX) }
+        e.days.forEach { d -> DayRow(d, report, past, hasX, outCol) }
     }
 }
 
 @Composable
-private fun RowScope.HeaderMark(mark: EnergyMark, weight: Float) {
+private fun RowScope.HeaderMark(mark: EnergyMark, weight: Float, unit: String = "kWh") {
     Column(Modifier.weight(weight), horizontalAlignment = Alignment.End) {
-        MarkIcon(mark, iconHeight(MaterialTheme.typography.bodyMedium))
-        Text("kWh", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = mark.color())
+        if (mark.hasIcon) MarkIcon(mark, iconHeight(MaterialTheme.typography.bodyMedium)) else MarkLabel(mark)
+        Text(unit, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun DayRow(d: DayEnergy, report: EnergyReport, past: Boolean, hasX: Boolean) {
+private fun DayRow(d: DayEnergy, report: EnergyReport, past: Boolean, hasX: Boolean, outCol: Float) {
     val sub = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp)
     Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(DAY_COL)) {
@@ -225,22 +227,29 @@ private fun DayRow(d: DayEnergy, report: EnergyReport, past: Boolean, hasX: Bool
                 )
             }
         }
-        if (!past) NumCell(kwh(d.whIn), EnergyMark.IN.color())
-        NumCell(kwh(d.whSolar), EnergyMark.SOLAR.color())
-        Column(Modifier.weight(NUM_COL), horizontalAlignment = Alignment.End) {
-            Text(kwh(d.whOut), style = MaterialTheme.typography.bodySmall, color = EnergyMark.OUT.color())
-            // バイパスは列にしない (列を増やすと、Transfer もある月に日付の列が折り返す)
+        if (!past) NumCell(kwh(d.whIn))
+        NumCell(kwh(d.whSolar))
+        Column(Modifier.weight(outCol), horizontalAlignment = Alignment.End) {
+            Text(kwh(d.whOut), style = MaterialTheme.typography.bodySmall)
+            // バイパスは列にしない (列を増やすと、Transfer もある月に日付の列が折り返す)。
+            // ラベルと数値は 1 つの Text にして、幅の狭い端末では切らずに 2 行へ折り返させる
             if (!past && showsKwh(d.whBypass)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    MarkIcon(EnergyMark.BYPASS, iconHeight(sub))
-                    Text(kwh(d.whBypass), style = sub, maxLines = 1, color = EnergyMark.BYPASS.color())
-                }
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = EnergyMark.BYPASS.color(), fontWeight = FontWeight.SemiBold)) {
+                            append(EnergyMark.BYPASS.label)
+                        }
+                        append(" ${kwh(d.whBypass)}")
+                    },
+                    style = sub,
+                    textAlign = TextAlign.End,
+                )
             }
         }
         if (hasX) {
             Column(Modifier.weight(XFER_COL), horizontalAlignment = Alignment.End) {
                 if (showsKwh(d.whTransfer)) {
-                    Text(kwh(d.whTransfer), style = MaterialTheme.typography.bodySmall, color = EnergyMark.TRANSFER.color())
+                    Text(kwh(d.whTransfer), style = MaterialTheme.typography.bodySmall)
                     // ロスは数 Wh のことが多く、小数 2 桁の kWh だと 0.00 になるので 3 桁で出す
                     if (d.whTransferLoss >= 0.5) {
                         Text(
@@ -254,12 +263,8 @@ private fun DayRow(d: DayEnergy, report: EnergyReport, past: Boolean, hasX: Bool
             }
         }
         Text(
-            buildAnnotatedString {
-                append(yen(report.yenOf(d.whSaved)))
-                withStyle(SpanStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize)) { append("円") }
-            },
+            valueWithUnit(yen(report.yenOf(d.whSaved)), "円", unitSize = sub.fontSize),
             style = MaterialTheme.typography.bodySmall,
-            color = EnergyMark.SAVED.color(),
             textAlign = TextAlign.End,
             modifier = Modifier.weight(NUM_COL),
         )
@@ -267,6 +272,6 @@ private fun DayRow(d: DayEnergy, report: EnergyReport, past: Boolean, hasX: Bool
 }
 
 @Composable
-private fun RowScope.NumCell(text: String, color: Color) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = color, textAlign = TextAlign.End, modifier = Modifier.weight(NUM_COL))
+private fun RowScope.NumCell(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, modifier = Modifier.weight(NUM_COL))
 }
