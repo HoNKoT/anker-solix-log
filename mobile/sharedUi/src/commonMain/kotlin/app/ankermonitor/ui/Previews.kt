@@ -127,6 +127,7 @@ fun MonitorScreenDarkPreview() = AnkerTheme(dark = true, dynamicColor = false) {
         connection = PreviewSamples.connection,
         state = MonitorState(PreviewSamples.status, PreviewSamples.FETCHED_AT, problem = null, loading = false),
         onOpenSettings = {},
+        energy = EnergyState.Loaded(PreviewSamples.energyReport),
     )
 }
 

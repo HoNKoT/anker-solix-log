@@ -22,17 +22,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 
 /**
- * 電力量の項目。画面には項目名を書かず、ダッシュボード (dashboard.html の EI / EL) と同じ色と印で見分ける。
- * 節約は「円」で分かるので印を付けない。ロスはダッシュボードにも印が無いので、言葉のまま出す
+ * 電力量の項目。色を付けるのは印 (絵か、項目名のラベル) だけで、数値は地の文字色、単位は灰色で出す
+ * (ダッシュボード dashboard.html の mark() / stat() と同じ決まり)。
+ * 絵にするのは、絵だけで言い切れるソーラー・Transfer・日照だけ。入力と出力を同じ矢印の色違いにすると、
+ * 数値に色が無いので色だけが見分ける手がかりになる。だからラベルにする
  */
 internal enum class EnergyMark(val label: String) {
     SAVED("節約"),
@@ -45,7 +49,7 @@ internal enum class EnergyMark(val label: String) {
     SUN("日照"),
     ;
 
-    val hasIcon: Boolean get() = this != SAVED && this != LOSS
+    val hasIcon: Boolean get() = this == SOLAR || this == TRANSFER || this == SUN
 }
 
 @Composable
@@ -61,7 +65,7 @@ internal fun EnergyMark.color(): Color = when (this) {
 internal fun iconHeight(style: TextStyle): Dp = with(LocalDensity.current) { style.fontSize.toDp() }
 
 /**
- * 項目の印。絵文字は使わない (☀ は日の行で「晴れ」の意味に使っていて、形も Android と iOS で違う)。
+ * 絵の印 ([EnergyMark.hasIcon] の項目だけ)。絵文字は使わない (☀ は日の行で「晴れ」の意味に使っていて、形も Android と iOS で違う)。
  * [description] は、すぐ横に項目名を書くとき (凡例) だけ null にする
  */
 @Composable
@@ -72,34 +76,29 @@ internal fun MarkIcon(
     description: String? = mark.label,
 ) {
     val color = mark.color()
-    val wide = mark == EnergyMark.IN || mark == EnergyMark.OUT || mark == EnergyMark.BYPASS
     val named = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
-    Canvas(modifier.size(if (wide) height * (32f / 24f) else height, height).then(named)) {
+    Canvas(modifier.size(height).then(named)) {
         val k = size.height / 24f
         when (mark) {
-            EnergyMark.IN, EnergyMark.OUT, EnergyMark.BYPASS -> chevrons(k, color)
             EnergyMark.SOLAR -> solar(k, color)
             EnergyMark.TRANSFER -> transfer(k, color)
             EnergyMark.SUN -> horizonSun(k, color)
-            EnergyMark.SAVED, EnergyMark.LOSS -> Unit
+            else -> Unit
         }
     }
 }
 
-// 形は dashboard.html の CHEV / INICON.solar / INICON.share / EI.sun と同じ座標 (24 の升目。矢印だけ 32×24)。
-// FlowArrow は流れ続けるので使わない (表の行ごとに無限のアニメーションが走る)
-private fun DrawScope.chevrons(k: Float, color: Color) {
-    val stroke = Stroke(width = 3f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    listOf(3f to 0.4f, 12f to 0.7f, 21f to 1f).forEach { (x, alpha) ->
-        val path = Path().apply {
-            moveTo(x * k, 4f * k)
-            lineTo((x + 8f) * k, 12f * k)
-            lineTo(x * k, 20f * k)
-        }
-        drawPath(path, color = color, alpha = alpha, style = stroke)
-    }
+/** ラベルの印 (絵の無い項目)。数値より小さい字で、項目の色で出す */
+@Composable
+internal fun MarkLabel(
+    mark: EnergyMark,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+) {
+    Text(mark.label, modifier, style = style, fontWeight = FontWeight.SemiBold, color = mark.color(), maxLines = 1)
 }
 
+// 形は dashboard.html の INICON.solar / INICON.share / EI.sun と同じ座標 (24 の升目)
 private fun DrawScope.ray(k: Float, color: Color, x1: Float, y1: Float, x2: Float, y2: Float) =
     drawLine(color, Offset(x1 * k, y1 * k), Offset(x2 * k, y2 * k), strokeWidth = 2f * k, cap = StrokeCap.Round)
 
@@ -145,7 +144,22 @@ private fun DrawScope.horizonSun(k: Float, color: Color) {
     ray(k, color, 19.4f, 11.6f, 17.3f, 13.7f)
 }
 
-/** 印 + 数値 + 小さい単位。印は [style] の文字の大きさに合わせる */
+/** 数値 + 小さい灰色の単位。数値の色は、これを出す Text の色のまま */
+@Composable
+internal fun valueWithUnit(
+    value: String,
+    unit: String,
+    valueWeight: FontWeight? = null,
+    unitSize: TextUnit = MaterialTheme.typography.labelSmall.fontSize,
+): AnnotatedString {
+    val unitStyle = SpanStyle(fontSize = unitSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    return buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = valueWeight)) { append(value) }
+        withStyle(unitStyle) { append(unit) }
+    }
+}
+
+/** 印 + 数値 + 単位。絵の印は [style] の文字の大きさに合わせる */
 @Composable
 internal fun MarkStat(
     mark: EnergyMark,
@@ -154,36 +168,29 @@ internal fun MarkStat(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
-    val color = mark.color()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        if (mark.hasIcon) MarkIcon(mark, iconHeight(style))
-        if (mark == EnergyMark.LOSS) Text(mark.label, style = MaterialTheme.typography.labelSmall, color = color)
+        // 絵にはベースラインが無いので、ベースラインでそろえるのはラベルと数値だけ
+        if (mark.hasIcon) MarkIcon(mark, iconHeight(style)) else MarkLabel(mark, Modifier.alignByBaseline())
         Text(
-            buildAnnotatedString {
-                // 日照は電力量ではないので、太字にしない
-                withStyle(SpanStyle(fontWeight = if (mark == EnergyMark.SUN) FontWeight.Medium else FontWeight.Bold)) { append(value) }
-                withStyle(SpanStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize)) { append(unit) }
-            },
+            // 日照は電力量ではないので、太字にしない
+            valueWithUnit(value, unit, valueWeight = if (mark == EnergyMark.SUN) FontWeight.Medium else FontWeight.Bold),
+            modifier = Modifier.alignByBaseline(),
             style = style,
-            color = color,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
-/** 印の一覧。スマホでは印に触れても説明が出ないので、項目名はここにだけ書く */
+/** 絵の印の一覧。スマホでは印に触れても説明が出ないので、絵だけで出す項目の名前はここに書く */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MarkLegend(modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.labelSmall
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        EnergyMark.entries.filter { it != EnergyMark.LOSS }.forEach { mark ->
+        EnergyMark.entries.filter { it.hasIcon }.forEach { mark ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (mark.hasIcon) {
-                    MarkIcon(mark, iconHeight(style), description = null)
-                } else {
-                    Text("円", style = style, fontWeight = FontWeight.Bold, color = mark.color())
-                }
-                Text(mark.label, style = style, color = mark.color())
+                MarkIcon(mark, iconHeight(style), description = null)
+                Text(mark.label, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
